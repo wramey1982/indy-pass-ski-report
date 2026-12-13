@@ -22,6 +22,8 @@ const state = {
   wxDone: 0,
   wxTotal: 0,
   origin: null,
+  terrainAll: false,
+  expanded: new Set(),
 };
 
 const $ = (id) => document.getElementById(id);
@@ -415,6 +417,30 @@ function syncSortControls() {
   });
 }
 
+function syncExpandAll() {
+  const btn = $("expand-all");
+  if (!btn) return;
+  const ids = filteredResorts().map((r) => r.id);
+  const allOpen = ids.length > 0 && ids.every((id) => state.expanded.has(id));
+  btn.textContent = allOpen ? "Collapse all" : "Expand all";
+  btn.setAttribute("aria-expanded", allOpen ? "true" : "false");
+  const bar = $("cards-toolbar");
+  if (bar) bar.hidden = ids.length === 0;
+}
+
+function toggleCard(id) {
+  if (state.expanded.has(id)) state.expanded.delete(id);
+  else state.expanded.add(id);
+  const open = state.expanded.has(id);
+  document.querySelectorAll(".rcard").forEach((card) => {
+    if (card.dataset.resortRow !== id) return;
+    card.classList.toggle("is-expanded", open);
+    const b = card.querySelector(".rcard-summary");
+    if (b) b.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+  syncExpandAll();
+}
+
 function renderLists() {
   const rows = filteredResorts();
   $("compare").classList.toggle("is-empty", rows.length === 0);
@@ -451,26 +477,44 @@ function renderLists() {
     const note = resort.note ? `<p class="note">${esc(resort.note)}</p>` : "";
     const report = safeUrl(resort.reportUrl);
     const selected = resort.id === state.selected ? "true" : "false";
-    return `<article class="rcard ${resort.open ? "is-open" : "is-closed"}" data-resort-row="${esc(resort.id)}" aria-selected="${selected}">
-      <div class="rcard-top">${badge(resort)}<span class="sub">${esc(resort.town)}, ${esc(resort.state)}</span><span class="rankpill">#${resort.rank}</span></div>
-      <h3><button type="button" class="name-btn" data-select="${esc(resort.id)}">${esc(resort.name)}</button></h3>
-      ${note}
-      <dl>
-        <div><dt>Trails</dt><dd>${esc(trailsText(resort))}</dd></div>
-        <div><dt>Lifts</dt><dd>${esc(liftsText(resort))}</dd></div>
-        <div><dt>Base</dt><dd>${esc(resort.base || "—")}</dd></div>
-        <div><dt>Surface</dt><dd>${esc(resort.surface || "—")}</dd></div>
-        <div><dt>Recent snow</dt><dd>${esc(resort.recentSnow || "—")}</dd></div>
-        <div><dt>Drive from ${esc(originShort())}</dt><dd>${esc(formatMi(resort.driveMiles))} mi · ${esc(shortDur(resort.driveMinutes))}</dd></div>
-      </dl>
-      <div class="row-links">
-        ${report ? `<a href="${esc(report)}" target="_blank" rel="noopener noreferrer">Snow report</a>` : ""}
-        ${trailMapLink(resort)}
-        <a href="${esc(directionsUrl(resort))}" target="_blank" rel="noopener noreferrer">Directions</a>
-        <button type="button" class="forecast-btn" data-select="${esc(resort.id)}" data-scroll="1">7-day forecast</button>
+    const expanded = state.expanded.has(resort.id);
+    const key = resort.open
+      ? (resort.trailsOpen == null ? "Open" : `Trails open ${resort.trailsOpen} of ${resort.trailsTotal}`)
+      : (resort.note || "Closed");
+    const panelId = `rcard-panel-${resort.id}`;
+    return `<article class="rcard ${resort.open ? "is-open" : "is-closed"}${expanded ? " is-expanded" : ""}" data-resort-row="${esc(resort.id)}" aria-selected="${selected}">
+      <button type="button" class="rcard-summary" data-expand="${esc(resort.id)}" aria-expanded="${expanded ? "true" : "false"}" aria-controls="${esc(panelId)}">
+        <span class="rcard-sum-top">${badge(resort)}<span class="rankpill">#${resort.rank}</span></span>
+        <span class="rcard-sum-name">${esc(resort.name)} <span class="rcard-sum-state">(${esc(resort.state)})</span></span>
+        <span class="rcard-sum-meta">
+          <span class="rcard-sum-key${resort.open ? "" : " is-note"}">${esc(key)}</span>
+          <span class="rcard-sum-drive">${esc(formatMi(resort.driveMiles))} mi · ${esc(shortDur(resort.driveMinutes))}</span>
+        </span>
+        <svg class="chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <div class="rcard-panel" id="${esc(panelId)}">
+        <div class="rcard-panel-inner">
+          <p class="sub rcard-loc">${esc(resort.town)}, ${esc(resort.state)}</p>
+          ${resort.open ? note : ""}
+          <dl>
+            <div><dt>Trails</dt><dd>${esc(trailsText(resort))}</dd></div>
+            <div><dt>Lifts</dt><dd>${esc(liftsText(resort))}</dd></div>
+            <div><dt>Base</dt><dd>${esc(resort.base || "—")}</dd></div>
+            <div><dt>Surface</dt><dd>${esc(resort.surface || "—")}</dd></div>
+            <div><dt>Recent snow</dt><dd>${esc(resort.recentSnow || "—")}</dd></div>
+            <div><dt>Drive from ${esc(originShort())}</dt><dd>${esc(formatMi(resort.driveMiles))} mi · ${esc(shortDur(resort.driveMinutes))}</dd></div>
+          </dl>
+          <div class="row-links">
+            ${report ? `<a href="${esc(report)}" target="_blank" rel="noopener noreferrer">Snow report</a>` : ""}
+            ${trailMapLink(resort)}
+            <a href="${esc(directionsUrl(resort))}" target="_blank" rel="noopener noreferrer">Directions</a>
+            <button type="button" class="forecast-btn" data-select="${esc(resort.id)}" data-scroll="1">7-day forecast</button>
+          </div>
+        </div>
       </div>
     </article>`;
   }).join("");
+  syncExpandAll();
   fillResortSelect();
 }
 
@@ -1048,6 +1092,11 @@ function renderThemeButton() {
 
 function bind() {
   document.body.addEventListener("click", (event) => {
+    const expand = event.target.closest("[data-expand]");
+    if (expand) {
+      toggleCard(expand.dataset.expand);
+      return;
+    }
     const sort = event.target.closest("[data-sort]");
     if (sort) {
       setSort(sort.dataset.sort, true);
@@ -1073,6 +1122,13 @@ function bind() {
     renderLists();
   });
   $("sort-key").addEventListener("change", (event) => setSort(event.target.value, false));
+  $("expand-all").addEventListener("click", () => {
+    const ids = filteredResorts().map((r) => r.id);
+    const allOpen = ids.length > 0 && ids.every((id) => state.expanded.has(id));
+    ids.forEach((id) => { if (allOpen) state.expanded.delete(id); else state.expanded.add(id); });
+    renderLists();
+  });
+  $("terrain-toggle").addEventListener("click", () => setTerrainAll(!state.terrainAll));
   $("sort-dir").addEventListener("click", () => {
     state.dir = state.dir === "asc" ? "desc" : "asc";
     renderLists();
@@ -1110,13 +1166,44 @@ function renderTerrain() {
   list.innerHTML = open.map((r, i) => {
     const total = r.trailsTotal || 0;
     const pct = total ? Math.max(0, Math.min(100, Math.round(((r.trailsOpen || 0) / total) * 100))) : 0;
-    return `<li class="terrain-row${i === 0 ? " is-top" : ""}">
+    return `<li class="terrain-row${i === 0 ? " is-top" : ""}${i >= TERRAIN_PREVIEW ? " is-extra" : ""}"${i >= TERRAIN_PREVIEW && !state.terrainAll ? " hidden" : ""}>
       <div class="terrain-name"><button type="button" class="name-btn" data-select="${esc(r.id)}" data-scroll="1">${esc(r.name)}</button> <span class="terrain-state">(${esc(r.state)})</span></div>
       <div class="terrain-bar" role="img" aria-label="${esc(r.trailsOpen)} of ${esc(total)} trails open"><span style="width:${pct}%"></span></div>
       <div class="terrain-count">${esc(r.trailsOpen)} of ${esc(total)} trails</div>
       <div class="terrain-drive">${esc(formatMi(r.driveMiles))} mi · ${esc(shortDur(r.driveMinutes))}</div>
     </li>`;
   }).join("");
+  const toggle = $("terrain-toggle");
+  list.classList.toggle("is-expanded", state.terrainAll);
+  if (toggle) {
+    toggle.hidden = open.length <= TERRAIN_PREVIEW;
+    toggle.setAttribute("aria-expanded", state.terrainAll ? "true" : "false");
+    toggle.textContent = state.terrainAll ? "Show fewer" : `Show all ${open.length} mountains`;
+  }
+}
+
+const TERRAIN_PREVIEW = 5;
+
+function setTerrainAll(all) {
+  state.terrainAll = all;
+  const extras = [...document.querySelectorAll("#terrain-list .terrain-row.is-extra")];
+  const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  extras.forEach((row) => {
+    if (all) {
+      row.hidden = false;
+      if (!reduce && row.animate) row.animate([{ opacity: 0, transform: "translateY(-6px)" }, { opacity: 1, transform: "none" }], { duration: 260, easing: "ease-out" });
+    } else if (!reduce && row.animate) {
+      const anim = row.animate([{ opacity: 1 }, { opacity: 0, transform: "translateY(-6px)" }], { duration: 180, easing: "ease-in" });
+      anim.onfinish = () => { if (!state.terrainAll) row.hidden = true; };
+    } else {
+      row.hidden = true;
+    }
+  });
+  const toggle = $("terrain-toggle");
+  const total = document.querySelectorAll("#terrain-list .terrain-row").length;
+  toggle.setAttribute("aria-expanded", all ? "true" : "false");
+  toggle.textContent = all ? "Show fewer" : `Show all ${total} mountains`;
+  document.getElementById("terrain-list").classList.toggle("is-expanded", all);
 }
 
 function renderBestLinks() {

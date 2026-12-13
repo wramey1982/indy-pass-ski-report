@@ -81,6 +81,7 @@
           <p class="section-lead" id="terrain-lead">Open mountains ranked by trails open, with the drive from Madbury.</p>
         </div>
         <ol class="terrain-list" id="terrain-list"></ol>
+        <button type="button" class="terrain-toggle" id="terrain-toggle" aria-expanded="false" aria-controls="terrain-list" hidden>Show all</button>
       </section>
 
       <section class="metrics" id="metrics" aria-label="This week at a glance"></section>
@@ -142,6 +143,9 @@
         </div>
         <p id="result-count" class="result-count" aria-live="polite"></p>
         <p id="empty" class="empty">No mountains match these filters. Widen the drive time or clear Open only.</p>
+        <div class="cards-toolbar" id="cards-toolbar">
+          <button type="button" class="expand-all" id="expand-all" aria-expanded="false">Expand all</button>
+        </div>
         <div id="cards" class="resort-cards"></div>
         <div class="table-wrap">
           <table id="table">
