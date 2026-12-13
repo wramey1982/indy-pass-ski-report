@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Indy Pass New England Ski Report</title>
+  <meta name="description" content="Compare every Indy Pass alpine ski area in Maine, Vermont, and New Hampshire. Snow conditions, drive time from Madbury, and a 7-day forecast. No account.">
+  <meta name="theme-color" content="#0c2a38">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230c2a38'/%3E%3Cpath d='M2 24 L10 12 L14 18 L20 8 L30 24 Z' fill='%23d7eef6'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,520;9..144,640&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script>
+    try {
+      var theme = localStorage.getItem("indy-ne-theme");
+      if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+    } catch (e) {}
+  </script>
+</head>
+<body>
+  <a class="skip" href="#compare">Skip to the comparison</a>
+  <header class="appbar">
+    <a class="brand" href="#top">
+      <svg viewBox="0 0 32 24" aria-hidden="true" class="brand-mark">
+        <path d="M1 22 L8 10 L12 16 L18 6 L31 22 Z"></path>
+      </svg>
+      <span>Indy Pass NE</span>
+    </a>
+    <p class="bar-updated" id="bar-updated"></p>
+    <div class="bar-actions">
+      <button type="button" id="refresh" class="bar-btn" aria-label="Refresh weather">Refresh</button>
+      <button type="button" id="theme" class="bar-btn">Dark mode</button>
+    </div>
+  </header>
+
+  <header class="hero" id="top">
+    <div class="hero-copy">
+      <h1>
+        <span class="eyebrow">Indy Pass</span>
+        New England Ski Report
+      </h1>
+      <p class="lede">Every alpine Indy Pass area in Maine, Vermont, and New Hampshire, compared from home in Madbury.</p>
+      <p class="updated"><time id="updated" datetime="">Loading snow reportâ¦</time></p>
+    </div>
+    <svg class="mountains" viewBox="0 0 1440 400" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <path class="mt-far" d="M0 262 L70 262 L130 200 L190 230 L280 128 L350 196 L460 96 L540 176 L650 72 L740 168 L850 118 L960 188 L1055 84 L1150 160 L1260 128 L1350 186 L1440 150 L1440 400 L0 400 Z"></path>
+      <path class="mt-snow" d="M424 138 L460 96 L502 146 L458 128 Z M604 122 L650 72 L704 138 L654 116 Z M1014 128 L1055 84 L1108 146 L1058 124 Z"></path>
+      <path class="mt-mid" d="M0 312 L140 276 L250 322 L390 228 L520 300 L650 206 L790 286 L930 214 L1070 304 L1210 236 L1340 300 L1440 258 L1440 400 L0 400 Z"></path>
+      <path class="mt-snow mt-snow-mid" d="M612 246 L650 206 L698 258 L652 240 Z M890 252 L930 214 L978 264 L932 246 Z"></path>
+      <path class="mt-front" d="M0 352 L90 338 L190 362 L320 308 L450 356 L590 286 L720 348 L860 304 L1000 360 L1140 292 L1280 346 L1440 328 L1440 400 L0 400 Z"></path>
+      <g class="mt-tree">
+        <path d="M268 300 l18 32 h-36 z"></path>
+        <path d="M268 316 l24 42 h-48 z"></path>
+        <path d="M264 354 h8 v18 h-8 z"></path>
+        <path d="M760 292 l16 28 h-32 z"></path>
+        <path d="M760 306 l22 38 h-44 z"></path>
+        <path d="M756 340 h8 v16 h-8 z"></path>
+        <path d="M1210 288 l20 34 h-40 z"></path>
+        <path d="M1210 306 l26 44 h-52 z"></path>
+        <path d="M1206 346 h8 v18 h-8 z"></path>
+      </g>
+    </svg>
+  </header>
+
+  <main id="main">
+    <div class="wrap">
+      <section class="metrics" id="metrics" aria-label="This week at a glance"></section>
+
+      <section class="best" aria-labelledby="best-heading">
+        <p class="kicker" id="best-kicker">Best mountain today</p>
+        <div class="best-layout">
+          <div>
+            <h2 id="best-heading">â¦</h2>
+            <p id="best-why"></p>
+            <p id="best-outlook" aria-live="polite"></p>
+            <div id="best-mini" class="mini-row"></div>
+          </div>
+          <dl id="best-stats" class="best-stats"></dl>
+        </div>
+      </section>
+
+      <section aria-labelledby="picks-heading">
+        <h2 id="picks-heading">Top picks</h2>
+        <p class="section-lead">Three ways to choose, from this week's snow and the drive from Madbury.</p>
+        <div id="picks" class="picks"></div>
+      </section>
+
+      <section id="compare" aria-labelledby="compare-heading">
+        <h2 id="compare-heading">Compare mountains</h2>
+        <p class="section-lead">Open areas are ranked first. Drive time is free-flow from Madbury, with no traffic.</p>
+        <div class="filters">
+          <fieldset class="seg">
+            <legend class="sr">State</legend>
+            <label class="pill"><input type="radio" name="state" value="ALL" checked><span>All</span></label>
+            <label class="pill"><input type="radio" name="state" value="NH"><span>NH</span></label>
+            <label class="pill"><input type="radio" name="state" value="VT"><span>VT</span></label>
+            <label class="pill"><input type="radio" name="state" value="ME"><span>ME</span></label>
+          </fieldset>
+          <label class="pill check"><input type="checkbox" id="open-only"><span>Open only</span></label>
+          <label class="field">Max drive
+            <select id="max-drive">
+              <option value="">Any</option>
+              <option value="60">Under 1 hour</option>
+              <option value="120">Under 2 hours</option>
+              <option value="180">Under 3 hours</option>
+              <option value="240">Under 4 hours</option>
+            </select>
+          </label>
+          <label class="field">Sort
+            <select id="sort-key">
+              <option value="rank">Recommended rank</option>
+              <option value="name">Name</option>
+              <option value="status">Open first</option>
+              <option value="trails">Trails open</option>
+              <option value="lifts">Lifts open</option>
+              <option value="base">Base depth</option>
+              <option value="snow">Recent snow</option>
+              <option value="drive">Drive time</option>
+            </select>
+          </label>
+          <button type="button" id="sort-dir" class="dir" aria-pressed="false">Low to high</button>
+        </div>
+        <p id="result-count" class="result-count" aria-live="polite"></p>
+        <p id="empty" class="empty">No mountains match these filters. Widen the drive time or clear Open only.</p>
+        <div id="cards" class="resort-cards"></div>
+        <div class="table-wrap">
+          <table id="table">
+            <caption class="sr">Indy Pass alpine areas in Maine, Vermont, and New Hampshire. Select a mountain for its 7-day forecast.</caption>
+            <thead>
+              <tr>
+                <th scope="col" aria-sort="none"><button type="button" data-sort="name">Mountain</button></th>
+                <th scope="col" aria-sort="ascending"><button type="button" data-sort="rank">Rank</button></th>
+                <th scope="col" aria-sort="none"><button type="button" data-sort="status">Status</button></th>
+                <th scope="col" aria-sort="none"><button type="button" data-sort="trails">Trails</button></th>
+                <th scope="col" aria-sort="none"><button type="button" data-sort="lifts">Lifts</button></th>
+                <th scope="col" aria-sort="none"><button type="button" data-sort="base">Base</button></th>
+                <th scope="col" aria-sort="none"><button type="button" data-sort="surface">Surface</button></th>
+                <th scope="col" aria-sort="none"><button type="button" data-sort="snow">Recent snow</button></th>
+                <th scope="col" aria-sort="none"><button type="button" data-sort="drive">Drive<span class="sr"> from Madbury</span></button></th>
+              </tr>
+            </thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+        <details class="how">
+          <summary>How the ranking works</summary>
+          <p id="rank-note">Open mountains are scored on trails open (35%), the share of their trails that are open (15%), base depth (15%), recent snow (10%), and a shorter drive (25%). Closed mountains follow, soonest planned opening first. A missing base is not treated as deep snow.</p>
+        </details>
+      </section>
+
+      <section id="weather" aria-labelledby="weather-heading">
+        <div class="section-head">
+          <div>
+            <h2 id="weather-heading">7-day forecast</h2>
+            <p class="section-lead" id="wx-status" aria-live="polite">Forecasts load after the snow report.</p>
+          </div>
+          <button type="button" id="refresh-2" class="bar-btn" aria-label="Refresh weather">Refresh</button>
+        </div>
+        <label class="field wx-field">Mountain
+          <select id="wx-resort"></select>
+        </label>
+        <div id="wx-days" class="wx-grid"></div>
+        <p class="fine">Daily high and low, wind, precipitation chance and amount, and visibility at the base. The National Weather Service is used first. If it fails, Open-Meteo fills in. Forecasts stay on this device for about 45 minutes. Summits run colder and windier than these numbers, and Weather Service visibility often tops out at 10 miles.</p>
+      </section>
+
+      <section class="notes" aria-labelledby="notes-heading">
+        <h2 id="notes-heading">Notes</h2>
+        <p>Snow figures are copied into <code>data/snow-report.json</code> and that file is the weekly update. This page does not scrape the resorts. Closed areas show a dash instead of a guessed count. Opening dates are plans and can slip.</p>
+        <p>Drive distance and time are road routes from Madbury, New Hampshire (43.1754 N, 70.9273 W) to each base, from OpenStreetMap via the public OSRM router. They are free-flow estimates, with no traffic, and they replace any older trip measured from Epping. Map data Â© OpenStreetMap contributors.</p>
+        <p>The list is the Indy Pass alpine areas in Maine, Vermont, and New Hampshire. Nordic-only centers are not included.</p>
+      </section>
+    </div>
+  </main>
+  <footer class="site-foot">
+    <div class="wrap">Indy Pass New England Ski Report Â· for a phone browser, no account</div>
+  </footer>
+  <noscript>
+    <p class="noscript">This report needs JavaScript for the comparison, the ranking, and the live forecast.</p>
+  </noscript>
+  <script src="app.js" defer></script>
+</body>
+</html>

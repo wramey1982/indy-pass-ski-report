@@ -1,2 +1,44 @@
-# indy-pass-ski-report
-Indy Pass New England ski report: conditions, 7-day weather and drive time from Madbury, NH
+# Indy Pass New England Ski Report
+
+A static page for William "Billy" Ramey and his wife. It compares every Indy Pass alpine ski area in Maine, Vermont, and New Hampshire: snow conditions, drive time from Madbury, and a 7-day forecast. Open `index.html` from any static host. There is no account and no build step.
+
+## Weekly snow update
+
+Edit `data/snow-report.json`, then redeploy this folder. The page reads that file on each visit. Ranks are computed in the browser, so you do not edit them.
+
+Change:
+
+- `reportDate` (`YYYY-MM-DD`) and `asOf` (the "Last updated" line is built from these)
+- For each resort: `open`, `liftsOpen`, `liftsTotal`, `trailsOpen`, `trailsTotal`, `percentOpen`, `base`, `baseInches`, `surface`, `recentSnow`, `recentSnowInches`, `note`, `reportUrl`
+
+Use `null` when a closed area, or an open area, did not report a count or a depth. Keep the display strings exact, including inch marks and dashes. `baseInches` is the midpoint of a reported range (so `30â35"` is `32.5`) and is only used for ranking. `recentSnowInches` is the number in the recent-snow phrase.
+
+Leave these alone unless a base actually moves:
+
+- `id`, `name`, `town`, `state`
+- `lat`, `lon`, `geocodeName`
+- `driveMiles`, `driveMinutes`
+- `home` (Madbury, NH: 43.1754 N, 70.9273 W)
+
+Open mountains are ranked with the weights in `scoring`: trails open 35%, percent open 15%, base depth 15%, recent snow 10%, shorter drive 25%. Each factor is scaled across the open mountains that week. Closed mountains follow, soonest date in `note` first. Plans with no date sort last.
+
+## Drive times
+
+Distances are free-flow driving routes from Madbury to each base, geocoded with OpenStreetMap Nominatim and routed with the public OSRM server (`router.project-osrm.org`). They replace any older figures measured from Epping. To recompute them after a coordinate change:
+
+```bash
+python3 scripts/fetch_drives.py
+```
+
+That prints miles and minutes. It does not rewrite the JSON. Copy in the numbers you want to keep.
+
+## Forecast
+
+The browser asks `api.weather.gov` (points, then the forecast and the gridded forecast) for daily high and low, wind, precipitation chance and amount, and visibility. If that fails, it uses Open-Meteo. Results are cached in `localStorage` for about 45 minutes. Refresh weather on the page clears the cache.
+
+## Files
+
+- `index.html` â page
+- `styles.css` â layout, including phone cards and the desktop table
+- `app.js` â ranking, filters, and live weather
+- `data/snow-report.json` â the weekly snow file

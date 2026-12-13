@@ -1,0 +1,1109 @@
+"use strict";
+
+const CACHE_KEY = "indy-ne-wx-v1";
+const THEME_KEY = "indy-ne-theme";
+const CACHE_MS = 45 * 60 * 1000;
+const HIGH_FIRST = new Set(["trails", "lifts", "base", "snow"]);
+const STATE_NAME = { NH: "New Hampshire", VT: "Vermont", ME: "Maine" };
+const MONTHS = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
+
+const state = {
+  data: null,
+  resorts: [],
+  selected: null,
+  state: "ALL",
+  openOnly: false,
+  maxMin: null,
+  sortKey: "rank",
+  dir: "asc",
+  wx: {},
+  wxSavedAt: 0,
+  wxLoading: false,
+  wxDone: 0,
+  wxTotal: 0,
+};
+
+const $ = (id) => document.getElementById(id);
+
+function esc(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (ch) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  }[ch]));
+}
+
+function safeUrl(url) {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") return parsed.href;
+  } catch (err) {
+    return "";
+  }
+  return "";
+}
+
+function calendarDate(iso) {
+  const [year, month, day] = iso.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day));
+}
+
+function formatReportDate(iso) {
+  return new Intl.DateTimeFormat("en-US", {
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    timeZone: "UTC",
+  }).format(calendarDate(iso));
+}
+
+function weekdayLong(iso) {
+  return new Intl.DateTimeFormat("en-US", { weekday: "long", timeZone: "UTC" }).format(calendarDate(iso));
+}
+
+function dayLabels(iso) {
+  const dt = calendarDate(iso);
+  const wd = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: "UTC" }).format(dt);
+  const month = Number(iso.slice(5, 7));
+  const day = Number(iso.slice(8, 10));
+  return { wd, md: `${month}/${day}` };
+}
+
+function nyDate(date) {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/New_York",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+}
+
+function shortDur(mins) {
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  if (!h) return `${m}m`;
+  return `${h}h ${m}m`;
+}
+
+function proseDuration(mins) {
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  const hours = h === 1 ? "1 hour" : h ? `${h} hours` : "";
+  const minutes = m === 1 ? "1 minute" : m ? `${m} minutes` : "";
+  return [hours, minutes].filter(Boolean).join(" and ");
+}
+
+function article(phrase) {
+  const text = String(phrase).trim();
+  const an = /^(8|11|18|80|81|82|83|84|85|86|87|88|89)\b/i.test(text) || /^[aeiou]/i.test(text);
+  return `${an ? "an" : "a"} ${text}`;
+}
+
+function proseMiles(miles) {
+  const rounded = Math.round(miles * 10) / 10;
+  const text = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+  return `${text} ${rounded === 1 ? "mile" : "miles"}`;
+}
+
+function formatMi(miles) {
+  return (Math.round(miles * 10) / 10).toFixed(1);
+}
+
+function placeName(resort) {
+  const stateName = STATE_NAME[resort.state] || resort.state;
+  const townInName = resort.town && resort.name.toLowerCase().includes(resort.town.toLowerCase());
+  const stateInName = resort.name.toLowerCase().includes(stateName.toLowerCase());
+  if (!townInName && resort.town) {
+    return stateInName ? `${resort.name} in ${resort.town}` : `${resort.name} in ${resort.town}, ${stateName}`;
+  }
+  return stateInName ? resort.name : `${resort.name}, ${stateName}`;
+}
+
+function joinNames(names) {
+  if (names.length <= 1) return names[0] || "";
+  if (names.length === 2) return `${names[0]} and ${names[1]}`;
+  return `${names.slice(0, -1).join(", ")}, and ${names[names.length - 1]}`;
+}
+
+function openingKey(note, reportDate) {
+  const match = String(note || "").match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{1,2})\b/);
+  if (!match) return Number.POSITIVE_INFINITY;
+  const month = MONTHS[match[1]];
+  const day = Number(match[2]);
+  let year = Number(reportDate.slice(0, 4));
+  const reportMonth = Number(reportDate.slice(5, 7));
+  if (month < reportMonth) year += 1;
+  return year * 10000 + month * 100 + day;
+}
+
+function rankResorts(data) {
+  const all = data.resorts.map((resort) => ({ ...resort }));
+  const open = all.filter((resort) => resort.open);
+  const weights = Object.assign({
+    trailsOpen: 0.35,
+    percentOpen: 0.15,
+    baseDepth: 0.15,
+    recentSnow: 0.10,
+    shorterDrive: 0.25,
+  }, data.scoring && data.scoring.weights);
+
+  if (open.length) {
+    const maxTrails = Math.max(...open.map((r) => r.trailsOpen || 0));
+    const maxPct = Math.max(...open.map((r) => r.percentOpen || 0));
+    const maxBase = Math.max(...open.map((r) => r.baseInches || 0));
+    const maxSnow = Math.max(...open.map((r) => r.recentSnowInches || 0));
+    const drives = open.map((r) => r.driveMinutes);
+    const minDrive = Math.min(...drives);
+    const maxDrive = Math.max(...drives);
+    open.forEach((resort) => {
+      const trails = maxTrails ? (resort.trailsOpen || 0) / maxTrails : 0;
+      const pct = maxPct ? (resort.percentOpen || 0) / maxPct : 0;
+      const base = maxBase ? (resort.baseInches || 0) / maxBase : 0;
+      const snow = maxSnow ? (resort.recentSnowInches || 0) / maxSnow : 0;
+      const drive = maxDrive === minDrive ? 1 : (maxDrive - resort.driveMinutes) / (maxDrive - minDrive);
+      resort.score = weights.trailsOpen * trails
+        + weights.percentOpen * pct
+        + weights.baseDepth * base
+        + weights.recentSnow * snow
+        + weights.shorterDrive * drive;
+    });
+    open.sort((a, b) => b.score - a.score || a.driveMinutes - b.driveMinutes || a.name.localeCompare(b.name));
+  }
+
+  const closed = all.filter((resort) => !resort.open);
+  closed.sort((a, b) => openingKey(a.note, data.reportDate) - openingKey(b.note, data.reportDate) || a.name.localeCompare(b.name));
+  open.forEach((resort, index) => { resort.rank = index + 1; });
+  closed.forEach((resort, index) => { resort.rank = open.length + index + 1; resort.score = null; });
+  return open.concat(closed);
+}
+
+function sortValue(resort, key) {
+  switch (key) {
+    case "name": return resort.name;
+    case "rank": return resort.rank;
+    case "status": return resort.open ? 0 : 1;
+    case "trails": return resort.trailsOpen;
+    case "lifts": return resort.liftsOpen;
+    case "base": return resort.baseInches;
+    case "surface": return resort.surface && resort.surface !== "â" ? resort.surface : null;
+    case "snow": return resort.recentSnowInches;
+    case "drive": return resort.driveMinutes;
+    default: return resort.rank;
+  }
+}
+
+function compareResorts(a, b) {
+  const va = sortValue(a, state.sortKey);
+  const vb = sortValue(b, state.sortKey);
+  const emptyA = va == null || va === "";
+  const emptyB = vb == null || vb === "";
+  if (emptyA && emptyB) return a.rank - b.rank;
+  if (emptyA) return 1;
+  if (emptyB) return -1;
+  let diff = typeof va === "string" ? va.localeCompare(vb) : va - vb;
+  if (state.dir === "desc") diff = -diff;
+  return diff || a.rank - b.rank;
+}
+
+function filteredResorts() {
+  return state.resorts.filter((resort) => {
+    if (state.state !== "ALL" && resort.state !== state.state) return false;
+    if (state.openOnly && !resort.open) return false;
+    if (state.maxMin != null && resort.driveMinutes > state.maxMin) return false;
+    return true;
+  }).sort(compareResorts);
+}
+
+function directionsUrl(resort) {
+  const home = state.data.home;
+  const params = new URLSearchParams({
+    api: "1",
+    origin: `${home.lat},${home.lon}`,
+    destination: `${resort.lat},${resort.lon}`,
+    travelmode: "driving",
+  });
+  return `https://www.google.com/maps/dir/?${params.toString()}`;
+}
+
+function trailsText(resort) {
+  if (resort.trailsOpen == null) return "â";
+  const pct = resort.percentOpen == null ? "" : ` Â· ${resort.percentOpen}%`;
+  return `${resort.trailsOpen} / ${resort.trailsTotal}${pct}`;
+}
+
+function liftsText(resort) {
+  if (resort.liftsOpen == null) return "â";
+  return `${resort.liftsOpen} / ${resort.liftsTotal}`;
+}
+
+function badge(resort) {
+  return resort.open
+    ? '<span class="badge badge-open">Open</span>'
+    : '<span class="badge badge-closed">Closed</span>';
+}
+
+function bestParagraph(resorts) {
+  const open = resorts.filter((resort) => resort.open);
+  if (!open.length) {
+    const next = resorts.find((resort) => !resort.open);
+    const plan = next && next.note ? next.note : "opening day not set";
+    return `None of the ${resorts.length} mountains are spinning lifts in this report. The soonest plan on the list is ${next ? placeName(next) : "unlisted"}: ${plan}.`;
+  }
+  const best = open[0];
+  const closest = open.slice().sort((a, b) => a.driveMinutes - b.driveMinutes)[0];
+  const snowiest = open.slice().sort((a, b) => (b.recentSnowInches ?? -1) - (a.recentSnowInches ?? -1))[0];
+  const surface = !best.surface || best.surface === "â" || best.surface === "Not reported"
+    ? "The surface was not reported."
+    : `The surface is ${best.surface.toLowerCase()}.`;
+  const sentences = [
+    `${placeName(best)} is the best mountain today: ${best.trailsOpen} of ${best.trailsTotal} trails and ${best.liftsOpen} of ${best.liftsTotal} lifts are open (${best.percentOpen}%), with ${article(best.base)} base. ${surface} It is ${proseMiles(best.driveMiles)} and about ${proseDuration(best.driveMinutes)} from Madbury.`,
+  ];
+  if (closest.id !== best.id) {
+    const underTwo = open.filter((resort) => resort.driveMinutes < 120);
+    const only = underTwo.length === 1 && underTwo[0].id === closest.id
+      ? " That is the only open mountain under two hours."
+      : "";
+    const trailWord = closest.trailsOpen === 1 ? "trail" : "trails";
+    sentences.push(`${placeName(closest)} is the short day: ${proseMiles(closest.driveMiles)}, about ${proseDuration(closest.driveMinutes)}, with ${closest.trailsOpen} ${trailWord} and ${closest.liftsOpen} of ${closest.liftsTotal} lifts.${only}`);
+  }
+  const third = open.find((resort) => resort.id !== best.id && resort.id !== closest.id);
+  if (third) {
+    sentences.push(`${placeName(third)} is next in the ranking, with ${third.trailsOpen} trails open and ${article(third.base)} base, about ${proseDuration(third.driveMinutes)} away.`);
+  }
+  if (snowiest.id !== best.id && (snowiest.recentSnowInches ?? 0) > 0) {
+    sentences.push(`${placeName(snowiest)} has the most recent snow, ${snowiest.recentSnow}, if the ${proseDuration(snowiest.driveMinutes)} drive sounds right.`);
+  }
+  if (best.note) sentences.push(best.note);
+  return sentences.join(" ");
+}
+
+function pickReason(role, resort, open) {
+  if (role === "Best overall") {
+    return `Most trails open (${resort.trailsOpen} of ${resort.trailsTotal}) on a ${resort.base} base, ${proseMiles(resort.driveMiles)} from Madbury.`;
+  }
+  if (role === "Shortest open drive") {
+    const underTwo = open.filter((item) => item.driveMinutes < 120);
+    const only = underTwo.length === 1 && underTwo[0].id === resort.id ? " It is the only open mountain under two hours." : "";
+    return `${proseMiles(resort.driveMiles)} and ${proseDuration(resort.driveMinutes)} from Madbury, with ${resort.trailsOpen} trails open.${only}`;
+  }
+  if (role === "Most recent snow") {
+    return `${resort.recentSnow}, with ${resort.trailsOpen} of ${resort.trailsTotal} trails open. The drive is ${proseDuration(resort.driveMinutes)}.`;
+  }
+  return `${resort.trailsOpen} trails open, a ${resort.base} base, ${proseDuration(resort.driveMinutes)} away.`;
+}
+
+function topPicks(resorts) {
+  const open = resorts.filter((resort) => resort.open);
+  if (!open.length) return [];
+  const closest = open.slice().sort((a, b) => a.driveMinutes - b.driveMinutes || a.rank - b.rank)[0];
+  const snowiest = open.slice().sort((a, b) => (b.recentSnowInches ?? -1) - (a.recentSnowInches ?? -1) || a.rank - b.rank)[0];
+  const chosen = [];
+  const push = (role, resort) => {
+    if (resort && !chosen.some((item) => item.resort.id === resort.id)) chosen.push({ role, resort });
+  };
+  push("Best overall", open[0]);
+  push("Shortest open drive", closest);
+  if ((snowiest.recentSnowInches ?? 0) > 0) push("Most recent snow", snowiest);
+  open.forEach((resort) => {
+    if (chosen.length < 3) push("Also highly ranked", resort);
+  });
+  return chosen;
+}
+
+function stateMix(open) {
+  const counts = { NH: 0, VT: 0, ME: 0 };
+  open.forEach((resort) => { counts[resort.state] = (counts[resort.state] || 0) + 1; });
+  return `NH ${counts.NH} Â· VT ${counts.VT} Â· ME ${counts.ME}`;
+}
+
+function renderMetrics() {
+  const open = state.resorts.filter((resort) => resort.open);
+  const host = $("metrics");
+  if (!open.length) {
+    host.innerHTML = `<article class="metric"><strong>0</strong><span>open today</span></article>`;
+    return;
+  }
+  const most = open.slice().sort((a, b) => b.trailsOpen - a.trailsOpen)[0];
+  const closest = open.slice().sort((a, b) => a.driveMinutes - b.driveMinutes)[0];
+  const snow = open.slice().sort((a, b) => (b.recentSnowInches ?? -1) - (a.recentSnowInches ?? -1))[0];
+  const cards = [
+    [`${open.length} of ${state.resorts.length}`, "Open today", stateMix(open)],
+    [`${most.trailsOpen} trails`, "Most terrain open", `${most.name} Â· ${most.percentOpen}%`],
+    [`${formatMi(closest.driveMiles)} mi`, "Closest open", `${closest.name} Â· ${shortDur(closest.driveMinutes).replace(" ", "\u00a0")}`],
+    [`${snow.recentSnowInches == null ? "â" : snow.recentSnowInches + '"'}`, "Most recent snow", snow.name],
+  ];
+  host.innerHTML = cards.map(([value, label, detail]) =>
+    `<article class="metric"><strong>${esc(value)}</strong><span>${esc(label)}</span><span>${esc(detail)}</span></article>`
+  ).join("");
+}
+
+function renderBest() {
+  const open = state.resorts.filter((resort) => resort.open);
+  const best = open[0] || state.resorts[0];
+  $("best-kicker").textContent = open.length ? "Best mountain today" : "No lifts spinning";
+  $("best-heading").textContent = best ? best.name : "No mountains";
+  $("best-why").textContent = bestParagraph(state.resorts);
+  if (!best) {
+    $("best-stats").innerHTML = "";
+    return;
+  }
+  const stats = [
+    ["Trails", trailsText(best)],
+    ["Lifts", liftsText(best)],
+    ["Base", best.base || "â"],
+    ["Surface", best.surface || "â"],
+    ["Recent snow", best.recentSnow || "â"],
+    ["From Madbury", `${formatMi(best.driveMiles)} mi Â· ${shortDur(best.driveMinutes)}`],
+  ];
+  $("best-stats").innerHTML = stats.map(([label, value]) =>
+    `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`
+  ).join("");
+}
+
+function renderPicks() {
+  const open = state.resorts.filter((resort) => resort.open);
+  const picks = topPicks(state.resorts);
+  $("picks").innerHTML = picks.map(({ role, resort }) => {
+    const note = resort.note ? `<p class="note">${esc(resort.note)}</p>` : "";
+    return `<article class="pick">
+      <p class="kicker">${esc(role)}</p>
+      <div class="pick-title"><h3>${esc(resort.name)}</h3>${badge(resort)}<span class="rankpill">#${resort.rank}</span></div>
+      <p class="sub">${esc(resort.town)}, ${esc(resort.state)}</p>
+      <p>${esc(pickReason(role, resort, open))}</p>
+      ${note}
+      <dl class="pick-stats">
+        <div><dt>Trails</dt><dd>${esc(trailsText(resort))}</dd></div>
+        <div><dt>Lifts</dt><dd>${esc(liftsText(resort))}</dd></div>
+        <div><dt>Base</dt><dd>${esc(resort.base || "â")}</dd></div>
+        <div><dt>Drive</dt><dd>${esc(formatMi(resort.driveMiles))} mi Â· ${esc(shortDur(resort.driveMinutes))}</dd></div>
+      </dl>
+      <button type="button" class="forecast-btn" data-select="${esc(resort.id)}" data-scroll="1">7-day forecast</button>
+    </article>`;
+  }).join("");
+}
+
+function syncSortControls() {
+  $("sort-key").value = state.sortKey;
+  const button = $("sort-dir");
+  const high = state.dir === "desc";
+  button.textContent = high ? "High to low" : "Low to high";
+  button.setAttribute("aria-pressed", high ? "true" : "false");
+  button.setAttribute("aria-label", high
+    ? "Sorting high to low. Activate to sort low to high."
+    : "Sorting low to high. Activate to sort high to low.");
+  document.querySelectorAll("thead th").forEach((th) => {
+    const key = th.querySelector("[data-sort]")?.dataset.sort;
+    th.setAttribute("aria-sort", key === state.sortKey ? (state.dir === "asc" ? "ascending" : "descending") : "none");
+  });
+}
+
+function renderLists() {
+  const rows = filteredResorts();
+  $("compare").classList.toggle("is-empty", rows.length === 0);
+  $("result-count").textContent = `Showing ${rows.length} of ${state.resorts.length} mountains`;
+  syncSortControls();
+  $("tbody").innerHTML = rows.map((resort) => {
+    const note = resort.note ? `<p class="note">${esc(resort.note)}</p>` : "";
+    const report = safeUrl(resort.reportUrl);
+    const selected = resort.id === state.selected ? "true" : "false";
+    return `<tr data-resort-row="${esc(resort.id)}" aria-selected="${selected}">
+      <th scope="row">
+        <button type="button" class="name-btn" data-select="${esc(resort.id)}">${esc(resort.name)}</button>
+        <div class="sub">${esc(resort.town)}, ${esc(resort.state)}</div>
+        ${note}
+        <div class="row-links">
+          ${report ? `<a href="${esc(report)}" target="_blank" rel="noopener noreferrer">Snow report</a>` : ""}
+          <a href="${esc(directionsUrl(resort))}" target="_blank" rel="noopener noreferrer">Directions</a>
+          <button type="button" class="text-btn" data-select="${esc(resort.id)}" data-scroll="1">7-day forecast</button>
+        </div>
+      </th>
+      <td class="num">${resort.rank}</td>
+      <td>${badge(resort)}</td>
+      <td class="num">${esc(trailsText(resort))}</td>
+      <td class="num">${esc(liftsText(resort))}</td>
+      <td>${esc(resort.base || "â")}</td>
+      <td>${esc(resort.surface || "â")}</td>
+      <td>${esc(resort.recentSnow || "â")}</td>
+      <td class="num"><span class="drive-mi">${esc(formatMi(resort.driveMiles))} mi</span><span class="drive-min">${esc(shortDur(resort.driveMinutes))}</span></td>
+    </tr>`;
+  }).join("");
+
+  $("cards").innerHTML = rows.map((resort) => {
+    const note = resort.note ? `<p class="note">${esc(resort.note)}</p>` : "";
+    const report = safeUrl(resort.reportUrl);
+    const selected = resort.id === state.selected ? "true" : "false";
+    return `<article class="rcard ${resort.open ? "is-open" : "is-closed"}" data-resort-row="${esc(resort.id)}" aria-selected="${selected}">
+      <div class="rcard-top">${badge(resort)}<span class="sub">${esc(resort.town)}, ${esc(resort.state)}</span><span class="rankpill">#${resort.rank}</span></div>
+      <h3><button type="button" class="name-btn" data-select="${esc(resort.id)}">${esc(resort.name)}</button></h3>
+      ${note}
+      <dl>
+        <div><dt>Trails</dt><dd>${esc(trailsText(resort))}</dd></div>
+        <div><dt>Lifts</dt><dd>${esc(liftsText(resort))}</dd></div>
+        <div><dt>Base</dt><dd>${esc(resort.base || "â")}</dd></div>
+        <div><dt>Surface</dt><dd>${esc(resort.surface || "â")}</dd></div>
+        <div><dt>Recent snow</dt><dd>${esc(resort.recentSnow || "â")}</dd></div>
+        <div><dt>Drive from Madbury</dt><dd>${esc(formatMi(resort.driveMiles))} mi Â· ${esc(shortDur(resort.driveMinutes))}</dd></div>
+      </dl>
+      <div class="row-links">
+        ${report ? `<a href="${esc(report)}" target="_blank" rel="noopener noreferrer">Snow report</a>` : ""}
+        <a href="${esc(directionsUrl(resort))}" target="_blank" rel="noopener noreferrer">Directions</a>
+        <button type="button" class="forecast-btn" data-select="${esc(resort.id)}" data-scroll="1">7-day forecast</button>
+      </div>
+    </article>`;
+  }).join("");
+  fillResortSelect();
+}
+
+function fillResortSelect() {
+  const select = $("wx-resort");
+  const current = state.selected;
+  select.innerHTML = state.resorts.map((resort) =>
+    `<option value="${esc(resort.id)}">${esc(resort.name)} (${esc(resort.state)})</option>`
+  ).join("");
+  if (current) select.value = current;
+}
+
+function markSelected() {
+  document.querySelectorAll("[data-resort-row]").forEach((el) => {
+    el.setAttribute("aria-selected", el.dataset.resortRow === state.selected ? "true" : "false");
+  });
+  if ($("wx-resort").value !== state.selected) $("wx-resort").value = state.selected;
+}
+
+function selectResort(id, scroll) {
+  if (!state.resorts.some((resort) => resort.id === id)) return;
+  state.selected = id;
+  if (location.hash !== `#${id}`) history.replaceState(null, "", `#${id}`);
+  markSelected();
+  renderWeather();
+  renderOutlook();
+  if (scroll) {
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    $("weather").scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+  }
+}
+
+function setSort(key, toggle) {
+  if (toggle && key === state.sortKey) state.dir = state.dir === "asc" ? "desc" : "asc";
+  else if (!toggle && key === state.sortKey) return;
+  else {
+    state.sortKey = key;
+    state.dir = HIGH_FIRST.has(key) ? "desc" : "asc";
+  }
+  renderLists();
+}
+
+function icon(kind) {
+  const open = `<svg class="wx-icon" viewBox="0 0 32 32" aria-hidden="true">`;
+  const close = `</svg>`;
+  if (kind === "clear") {
+    return `${open}<circle cx="16" cy="16" r="5.5" fill="currentColor"/><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 3.5v3.2M16 25.3v3.2M3.5 16h3.2M25.3 16h3.2M6.8 6.8l2.2 2.2M23 23l2.2 2.2M25.2 6.8L23 9M9 23l-2.2 2.2"/></g>${close}`;
+  }
+  if (kind === "partly") {
+    return `${open}<circle cx="11" cy="11" r="4" fill="currentColor"/><path fill="currentColor" d="M14 18h9a4.5 4.5 0 0 0 .4-9 6 6 0 0 0-11.5 1.6A3.8 3.8 0 0 0 14 18z"/>${close}`;
+  }
+  if (kind === "rain") {
+    return `${open}<path fill="currentColor" d="M11 16h11a5 5 0 0 0 .3-10 7 7 0 0 0-13.4 2A4.2 4.2 0 0 0 11 16z"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 19.5l-1.4 4M17 19.5l-1.4 4M22 19.5l-1.4 4"/></g>${close}`;
+  }
+  if (kind === "snow") {
+    return `${open}<path fill="currentColor" d="M11 15h11a5 5 0 0 0 .3-10 7 7 0 0 0-13.4 2A4.2 4.2 0 0 0 11 15z"/><g fill="currentColor"><circle cx="12" cy="21" r="1.3"/><circle cx="17" cy="24" r="1.3"/><circle cx="22" cy="20.5" r="1.3"/></g>${close}`;
+  }
+  if (kind === "mix") {
+    return `${open}<path fill="currentColor" d="M11 15h11a5 5 0 0 0 .3-10 7 7 0 0 0-13.4 2A4.2 4.2 0 0 0 11 15z"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 19l-1.2 3.4"/></g><circle cx="18" cy="22" r="1.3" fill="currentColor"/><circle cx="23" cy="19.5" r="1.3" fill="currentColor"/>${close}`;
+  }
+  if (kind === "fog") {
+    return `${open}<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 12h20M4 17h24M7 22h18"/></g>${close}`;
+  }
+  if (kind === "wind") {
+    return `${open}<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14a3 3 0 1 0-3-3M5 17h18a3 3 0 1 1-3 3M5 22h10"/></g>${close}`;
+  }
+  if (kind === "storm") {
+    return `${open}<path fill="currentColor" d="M11 15h11a5 5 0 0 0 .3-10 7 7 0 0 0-13.4 2A4.2 4.2 0 0 0 11 15z"/><path fill="currentColor" d="M17 16l-5 8h4l-1 6 7-9h-4z"/>${close}`;
+  }
+  return `${open}<path fill="currentColor" d="M10 18h12.5a5.2 5.2 0 0 0 .4-10.4A7.2 7.2 0 0 0 8.6 10 4.5 4.5 0 0 0 10 18z"/>${close}`;
+}
+
+function kindFromText(summary) {
+  const text = String(summary || "").toLowerCase();
+  if (text.includes("thunder")) return "storm";
+  if ((text.includes("snow") && text.includes("rain")) || text.includes("sleet") || text.includes("ice") || text.includes("freezing") || text.includes("mix")) return "mix";
+  if (text.includes("snow") || text.includes("flurr")) return "snow";
+  if (text.includes("rain") || text.includes("shower") || text.includes("drizzle")) return "rain";
+  if (text.includes("fog") || text.includes("mist")) return "fog";
+  if (text.includes("wind")) return "wind";
+  if (text.includes("partly") || text.includes("mostly sunny") || text.includes("mostly clear")) return "partly";
+  if (text.includes("cloud")) return "cloud";
+  if (text.includes("sunny") || text.includes("clear")) return "clear";
+  return "cloud";
+}
+
+function kindFromCode(code) {
+  if (code === 0) return "clear";
+  if (code === 1 || code === 2) return "partly";
+  if (code === 3) return "cloud";
+  if (code === 45 || code === 48) return "fog";
+  if ([56, 57, 66, 67].includes(code)) return "mix";
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return "snow";
+  if (code >= 95) return "storm";
+  if (code >= 51) return "rain";
+  return "cloud";
+}
+
+const WMO_TEXT = {
+  0: "Clear", 1: "Mainly clear", 2: "Partly cloudy", 3: "Cloudy",
+  45: "Fog", 48: "Freezing fog", 51: "Light drizzle", 53: "Drizzle", 55: "Heavy drizzle",
+  56: "Freezing drizzle", 57: "Freezing drizzle", 61: "Light rain", 63: "Rain", 65: "Heavy rain",
+  66: "Freezing rain", 67: "Freezing rain", 71: "Light snow", 73: "Snow", 75: "Heavy snow",
+  77: "Snow grains", 80: "Rain showers", 81: "Rain showers", 82: "Heavy rain showers",
+  85: "Snow showers", 86: "Heavy snow showers", 95: "Thunderstorm", 96: "Thunderstorm", 99: "Thunderstorm",
+};
+
+function delay(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function fetchJson(url, headers) {
+  let lastError;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 15000);
+    try {
+      const res = await fetch(url, { headers, signal: ctrl.signal });
+      if (res.status === 429 || res.status >= 500) {
+        lastError = new Error(`HTTP ${res.status}`);
+        await delay(350 * (attempt + 1));
+        continue;
+      }
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.json();
+    } catch (err) {
+      lastError = err;
+      if (attempt === 1) throw err;
+      await delay(250);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  throw lastError;
+}
+
+function parseDuration(iso) {
+  const match = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$/.exec(iso || "");
+  if (!match) return 0;
+  const days = Number(match[1] || 0);
+  const hours = Number(match[2] || 0);
+  const minutes = Number(match[3] || 0);
+  const seconds = Number(match[4] || 0);
+  return (((days * 24 + hours) * 60 + minutes) * 60 + seconds) * 1000;
+}
+
+function splitInterval(validTime) {
+  const [startIso, durIso] = String(validTime || "").split("/");
+  const start = Date.parse(startIso);
+  const total = parseDuration(durIso);
+  if (!Number.isFinite(start) || total <= 0) return [];
+  const end = start + total;
+  const merged = [];
+  for (let t = start; t < end; t += Math.min(3600000, end - t)) {
+    const date = nyDate(new Date(t));
+    const ms = Math.min(3600000, end - t);
+    const last = merged[merged.length - 1];
+    if (last && last.date === date) last.ms += ms;
+    else merged.push({ date, ms });
+  }
+  return { total, parts: merged };
+}
+
+function accumulate(layer, mode) {
+  const out = new Map();
+  for (const entry of layer?.values || []) {
+    if (entry.value == null) continue;
+    const split = splitInterval(entry.validTime);
+    if (!split.parts) continue;
+    split.parts.forEach((part) => {
+      const frac = part.ms / split.total;
+      const prev = out.get(part.date);
+      if (mode === "sum") out.set(part.date, (prev || 0) + entry.value * frac);
+      else if (mode === "min") out.set(part.date, prev == null ? entry.value : Math.min(prev, entry.value));
+      else out.set(part.date, prev == null ? entry.value : Math.max(prev, entry.value));
+    });
+  }
+  return out;
+}
+
+function mmToInches(mm) {
+  if (mm == null) return null;
+  const inches = mm / 25.4;
+  return inches < 0.005 ? 0 : inches;
+}
+
+function kmhToMph(kmh) {
+  return kmh == null ? null : kmh * 0.621371;
+}
+
+function metersToMiles(meters) {
+  return meters == null ? null : meters / 1609.344;
+}
+
+function daysFromForecast(periods) {
+  const byDate = new Map();
+  (periods || []).forEach((period) => {
+    const date = nyDate(new Date(period.startTime));
+    if (!byDate.has(date)) {
+      byDate.set(date, { date, highs: [], lows: [], winds: [], pops: [], summaries: [] });
+    }
+    const bucket = byDate.get(date);
+    if (period.isDaytime) {
+      bucket.highs.push(period.temperature);
+      if (period.windSpeed) bucket.winds.push(period.windSpeed);
+      if (period.shortForecast) bucket.summaries.push(period.shortForecast);
+    } else if (period.temperature != null) {
+      bucket.lows.push(period.temperature);
+    }
+    const pop = period.probabilityOfPrecipitation && period.probabilityOfPrecipitation.value;
+    if (pop != null) bucket.pops.push(pop);
+  });
+  return Array.from(byDate.values()).slice(0, 7).map((bucket) => ({
+    date: bucket.date,
+    high: bucket.highs.length ? Math.round(Math.max(...bucket.highs)) : null,
+    low: bucket.lows.length ? Math.round(Math.min(...bucket.lows)) : null,
+    wind: bucket.winds[0] || "",
+    windMph: null,
+    gustMph: null,
+    precipChance: bucket.pops.length ? Math.round(Math.max(...bucket.pops)) : null,
+    precipInches: null,
+    snowInches: null,
+    visibilityMiles: null,
+    summary: bucket.summaries[0] || "",
+    kind: kindFromText(bucket.summaries[0] || ""),
+  }));
+}
+
+function applyGrid(days, grid) {
+  const props = grid?.properties || {};
+  const rain = accumulate(props.quantitativePrecipitation, "sum");
+  const snow = accumulate(props.snowfallAmount, "sum");
+  const vis = accumulate(props.visibility, "min");
+  const gust = accumulate(props.windGust, "max");
+  const wind = accumulate(props.windSpeed, "max");
+  const pop = accumulate(props.probabilityOfPrecipitation, "max");
+  days.forEach((day) => {
+    if (rain.has(day.date)) day.precipInches = mmToInches(rain.get(day.date));
+    if (snow.has(day.date)) day.snowInches = mmToInches(snow.get(day.date));
+    if (vis.has(day.date)) day.visibilityMiles = metersToMiles(vis.get(day.date));
+    if (gust.has(day.date)) day.gustMph = kmhToMph(gust.get(day.date));
+    if (wind.has(day.date)) day.windMph = kmhToMph(wind.get(day.date));
+    if (day.precipChance == null && pop.has(day.date)) day.precipChance = Math.round(pop.get(day.date));
+    if (!day.wind && day.windMph != null) day.wind = `${Math.round(day.windMph)} mph`;
+  });
+  return days;
+}
+
+async function loadNws(resort) {
+  const pointsUrl = `https://api.weather.gov/points/${resort.lat.toFixed(4)},${resort.lon.toFixed(4)}`;
+  const points = await fetchJson(pointsUrl, { Accept: "application/geo+json" });
+  const forecastUrl = points.properties && points.properties.forecast;
+  const gridUrl = points.properties && points.properties.forecastGridData;
+  if (!forecastUrl) throw new Error("No NWS forecast");
+  const forecast = await fetchJson(forecastUrl, { Accept: "application/geo+json" });
+  const days = daysFromForecast(forecast.properties && forecast.properties.periods);
+  if (!days.length) throw new Error("Empty NWS forecast");
+  if (!gridUrl) return { days, hasGrid: false };
+  try {
+    const grid = await fetchJson(gridUrl, { Accept: "application/geo+json" });
+    return { days: applyGrid(days, grid), hasGrid: true };
+  } catch (err) {
+    return { days, hasGrid: false };
+  }
+}
+
+function toMiles(value, unit) {
+  if (value == null) return null;
+  const u = String(unit || "").toLowerCase();
+  if (u.includes("ft") || u.includes("foot")) return value / 5280;
+  if (u.includes("km")) return value / 1.609344;
+  if (u === "mi" || u.includes("mile")) return value;
+  return value / 1609.344;
+}
+
+async function loadMeteo(resort) {
+  const params = new URLSearchParams({
+    latitude: String(resort.lat),
+    longitude: String(resort.lon),
+    daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max,visibility_mean",
+    temperature_unit: "fahrenheit",
+    wind_speed_unit: "mph",
+    precipitation_unit: "inch",
+    timezone: "America/New_York",
+    forecast_days: "7",
+  });
+  const data = await fetchJson(`https://api.open-meteo.com/v1/forecast?${params.toString()}`, { Accept: "application/json" });
+  const daily = data.daily || {};
+  const visUnit = data.daily_units && data.daily_units.visibility_mean;
+  return (daily.time || []).slice(0, 7).map((date, i) => {
+    const code = daily.weather_code[i];
+    return {
+      date,
+      high: daily.temperature_2m_max[i] == null ? null : Math.round(daily.temperature_2m_max[i]),
+      low: daily.temperature_2m_min[i] == null ? null : Math.round(daily.temperature_2m_min[i]),
+      wind: daily.wind_speed_10m_max[i] == null ? "" : `${Math.round(daily.wind_speed_10m_max[i])} mph`,
+      windMph: daily.wind_speed_10m_max[i],
+      gustMph: daily.wind_gusts_10m_max[i],
+      precipChance: daily.precipitation_probability_max[i] == null ? null : Math.round(daily.precipitation_probability_max[i]),
+      precipInches: daily.precipitation_sum[i],
+      snowInches: null,
+      visibilityMiles: toMiles(daily.visibility_mean[i], visUnit),
+      summary: WMO_TEXT[code] || "Forecast",
+      kind: kindFromCode(code),
+    };
+  });
+}
+
+async function loadResortWeather(resort) {
+  let nws = null;
+  try {
+    nws = await loadNws(resort);
+    if (nws.hasGrid) return { source: "nws", days: nws.days };
+  } catch (err) {
+    nws = null;
+  }
+  try {
+    return { source: "open-meteo", days: await loadMeteo(resort) };
+  } catch (err) {
+    if (nws && nws.days.length) return { source: "nws", days: nws.days };
+    throw err;
+  }
+}
+
+function cacheSignature() {
+  const home = state.data.home;
+  return `${state.data.reportDate}|${home.lat},${home.lon}|${state.resorts.map((r) => `${r.id}:${r.lat.toFixed(3)},${r.lon.toFixed(3)}`).join(";")}`;
+}
+
+function readCache() {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    if (!data || data.signature !== cacheSignature()) return null;
+    if (Date.now() - data.savedAt > CACHE_MS) return null;
+    return data;
+  } catch (err) {
+    return null;
+  }
+}
+
+function writeCache() {
+  const byId = {};
+  Object.entries(state.wx).forEach(([id, rec]) => {
+    if (rec && rec.days && rec.days.length) byId[id] = { source: rec.source, days: rec.days };
+  });
+  const payload = { signature: cacheSignature(), savedAt: state.wxSavedAt || Date.now(), byId };
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify(payload));
+  } catch (err) {
+    // A full cache is a convenience. The page still works if storage is full.
+  }
+}
+
+function ago(ts) {
+  const mins = Math.max(0, Math.round((Date.now() - ts) / 60000));
+  if (mins < 1) return "just now";
+  if (mins === 1) return "1 minute ago";
+  return `${mins} minutes ago`;
+}
+
+function weatherStatus() {
+  if (state.wxLoading) return `Loading forecasts, ${state.wxDone} of ${state.wxTotal}.`;
+  const values = Object.values(state.wx);
+  const nws = values.filter((rec) => rec && rec.source === "nws" && rec.days.length).length;
+  const meteo = values.filter((rec) => rec && rec.source === "open-meteo" && rec.days.length).length;
+  const failed = values.filter((rec) => rec && (!rec.days || !rec.days.length)).length;
+  if (!nws && !meteo) return failed ? "Forecast unavailable. Try Refresh weather." : "Forecasts load after the snow report.";
+  const parts = [];
+  if (nws) parts.push("National Weather Service");
+  if (meteo) parts.push(`Open-Meteo filled in ${meteo}`);
+  if (state.wxSavedAt) parts.push(`saved ${ago(state.wxSavedAt)}`);
+  return parts.join(" Â· ");
+}
+
+function formatVis(miles) {
+  if (miles == null || Number.isNaN(miles)) return "Not forecast";
+  if (miles >= 9.9) return "10 mi";
+  return `${miles.toFixed(miles >= 10 ? 0 : 1)} mi`;
+}
+
+function formatAmount(day) {
+  const chance = day.precipChance == null ? "Chance â" : `${Math.round(day.precipChance)}%`;
+  const liquid = day.precipInches == null ? "amount â" : `${day.precipInches < 0.005 ? "0.00" : day.precipInches.toFixed(2)}" liquid`;
+  const snow = day.snowInches != null && day.snowInches >= 0.05 ? ` Â· ${day.snowInches.toFixed(1)}" snow` : "";
+  return `${chance} Â· ${liquid}${snow}`;
+}
+
+function windLine(day) {
+  const base = day.wind || (day.windMph != null ? `${Math.round(day.windMph)} mph` : "Wind â");
+  if (day.gustMph != null && day.gustMph >= 20) return `${base}, gust ${Math.round(day.gustMph)} mph`;
+  return base;
+}
+
+function tempClass(high) {
+  if (high == null) return "";
+  if (high >= 40) return "warm";
+  if (high <= 32) return "cold";
+  return "";
+}
+
+function renderWeather() {
+  $("wx-status").textContent = weatherStatus();
+  const host = $("wx-days");
+  const rec = state.wx[state.selected];
+  if (!rec || !rec.days || !rec.days.length) {
+    host.style.display = "block";
+    host.innerHTML = `<p class="wx-wait">${state.wxLoading ? "Loading this mountain's forecastâ¦" : "Forecast unavailable for this mountain. Use Refresh weather to try again."}</p>`;
+    return;
+  }
+  host.style.display = "";
+  host.innerHTML = rec.days.map((day) => {
+    const labels = dayLabels(day.date);
+    const high = day.high == null ? "â" : `${day.high}Â°`;
+    const low = day.low == null ? "" : ` / ${day.low}Â°`;
+    return `<article class="wx-day">
+      <div class="dow">${esc(labels.wd)}</div>
+      <div class="dom">${esc(labels.md)}</div>
+      ${icon(day.kind)}
+      <p class="wx-temp"><span class="hi ${tempClass(day.high)}">${esc(high)}</span><span class="lo">${esc(low)}</span></p>
+      <p class="wx-sum">${esc(day.summary || "Forecast")}</p>
+      <p class="wx-meta">${esc(windLine(day))}</p>
+      <p class="wx-meta">${esc(formatAmount(day))}</p>
+      <p class="wx-meta">Vis ${esc(formatVis(day.visibilityMiles))}</p>
+    </article>`;
+  }).join("");
+}
+
+function precipWord(day) {
+  if (day.kind === "snow") return "snow";
+  if (day.kind === "mix") return "a wintry mix";
+  if (day.kind === "rain" || day.kind === "storm") return "rain";
+  if ((day.snowInches ?? 0) >= 0.1) return "snow";
+  if ((day.high ?? 0) >= 35 && ((day.precipInches ?? 0) >= 0.05 || (day.precipChance ?? 0) >= 45)) return "rain";
+  return "precipitation";
+}
+
+function outlookText(days, resort) {
+  const upcoming = days.slice(0, 3);
+  const wet = upcoming.filter((day) => (day.precipChance ?? 0) >= 45 || (day.precipInches ?? 0) >= 0.1);
+  if (!wet.length) {
+    const highs = days.map((day) => day.high).filter((n) => n != null);
+    if (!highs.length) return `A 7-day forecast is in for ${resort.name}.`;
+    return `The week ahead at ${resort.name} looks mostly dry, with daytime highs from ${Math.min(...highs)}Â° to ${Math.max(...highs)}Â°.`;
+  }
+  const bits = wet.slice(0, 2).map((day) => {
+    const amount = day.precipInches != null && day.precipInches >= 0.05 ? `, about ${day.precipInches.toFixed(2)} inches` : "";
+    const temp = day.high == null ? "" : ` ${day.high}Â°,`;
+    const chance = day.precipChance == null ? precipWord(day) : `${article(Math.round(day.precipChance) + "%")} chance of ${precipWord(day)}`;
+    return `${weekdayLong(day.date)}${temp} ${chance}${amount}`;
+  });
+  let text = `Weather to plan around at ${resort.name}: ${bits.join("; ")}.`;
+  const thin = state.resorts
+    .filter((item) => item.open && item.baseInches != null && item.baseInches < 15)
+    .sort((a, b) => a.baseInches - b.baseInches)
+    .map((item) => item.name);
+  if (thin.length) text += ` The thinnest bases â ${joinNames(thin)} â are the most exposed.`;
+  const later = days.slice(wet.length ? 2 : 3);
+  const laterDry = later.length && later.every((day) => (day.precipChance ?? 0) < 30 && (day.precipInches ?? 0) < 0.05);
+  if (laterDry) {
+    const highs = later.map((day) => day.high).filter((n) => n != null);
+    if (highs.length) text += ` After that it looks drier, with highs ${Math.min(...highs)}â${Math.max(...highs)}Â°.`;
+  }
+  return text;
+}
+
+function renderOutlook() {
+  const best = state.resorts.find((resort) => resort.open) || null;
+  const el = $("best-outlook");
+  const mini = $("best-mini");
+  if (!best) {
+    el.textContent = "";
+    mini.innerHTML = "";
+    return;
+  }
+  const rec = state.wx[best.id];
+  if (!rec || !rec.days || !rec.days.length) {
+    el.textContent = state.wxLoading ? "Loading the 7-day forecastâ¦" : "";
+    mini.innerHTML = "";
+    return;
+  }
+  el.textContent = outlookText(rec.days, best);
+  mini.innerHTML = rec.days.map((day) => {
+    const labels = dayLabels(day.date);
+    const high = day.high == null ? "â" : `${day.high}Â°`;
+    return `<div class="mini">${icon(day.kind)}<div>${esc(labels.wd)}</div><strong>${esc(high)}</strong></div>`;
+  }).join("");
+}
+
+function setRefreshBusy(busy) {
+  ["refresh", "refresh-2"].forEach((id) => {
+    const button = $(id);
+    button.disabled = busy;
+    button.textContent = busy ? "Refreshingâ¦" : "Refresh";
+    button.setAttribute("aria-label", busy ? "Refreshing weather" : "Refresh weather");
+  });
+}
+
+async function pool(items, limit, fn) {
+  let index = 0;
+  async function worker() {
+    while (index < items.length) {
+      const current = index;
+      index += 1;
+      await fn(items[current]);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+}
+
+async function loadWeather(force) {
+  if (state.wxLoading) return;
+  if (!force) {
+    const cached = readCache();
+    if (cached) {
+      state.wx = cached.byId || {};
+      state.wxSavedAt = cached.savedAt;
+    }
+  } else {
+    state.wx = {};
+    state.wxSavedAt = 0;
+    try { localStorage.removeItem(CACHE_KEY); } catch (err) { /* ignore */ }
+  }
+  const missing = state.resorts.filter((resort) => !state.wx[resort.id] || !state.wx[resort.id].days || !state.wx[resort.id].days.length);
+  if (!missing.length) {
+    renderWeather();
+    renderOutlook();
+    return;
+  }
+  state.wxLoading = true;
+  setRefreshBusy(true);
+  state.wxTotal = state.resorts.length;
+  state.wxDone = state.resorts.length - missing.length;
+  renderWeather();
+  renderOutlook();
+  const ordered = missing.slice().sort((a, b) => (a.id === state.selected ? -1 : b.id === state.selected ? 1 : a.rank - b.rank));
+  await pool(ordered, 3, async (resort) => {
+    try {
+      const rec = await loadResortWeather(resort);
+      state.wx[resort.id] = rec;
+    } catch (err) {
+      state.wx[resort.id] = { source: "none", days: [], error: String(err && err.message || err) };
+    }
+    state.wxDone += 1;
+    if (resort.id === state.selected || resort.open && resort.rank === 1) {
+      renderWeather();
+      renderOutlook();
+    } else {
+      $("wx-status").textContent = weatherStatus();
+    }
+  });
+  state.wxLoading = false;
+  state.wxSavedAt = Date.now();
+  writeCache();
+  setRefreshBusy(false);
+  renderWeather();
+  renderOutlook();
+}
+
+function currentTheme() {
+  if (document.documentElement.dataset.theme === "dark" || document.documentElement.dataset.theme === "light") {
+    return document.documentElement.dataset.theme;
+  }
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+function renderThemeButton() {
+  const dark = currentTheme() === "dark";
+  const button = $("theme");
+  button.textContent = dark ? "Light mode" : "Dark mode";
+  button.setAttribute("aria-pressed", dark ? "true" : "false");
+  button.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
+}
+
+function bind() {
+  document.body.addEventListener("click", (event) => {
+    const sort = event.target.closest("[data-sort]");
+    if (sort) {
+      setSort(sort.dataset.sort, true);
+      return;
+    }
+    const select = event.target.closest("[data-select]");
+    if (select) selectResort(select.dataset.select, select.dataset.scroll === "1");
+  });
+  document.querySelectorAll('input[name="state"]').forEach((input) => {
+    input.addEventListener("change", () => {
+      if (input.checked) {
+        state.state = input.value;
+        renderLists();
+      }
+    });
+  });
+  $("open-only").addEventListener("change", (event) => {
+    state.openOnly = event.target.checked;
+    renderLists();
+  });
+  $("max-drive").addEventListener("change", (event) => {
+    state.maxMin = event.target.value ? Number(event.target.value) : null;
+    renderLists();
+  });
+  $("sort-key").addEventListener("change", (event) => setSort(event.target.value, false));
+  $("sort-dir").addEventListener("click", () => {
+    state.dir = state.dir === "asc" ? "desc" : "asc";
+    renderLists();
+  });
+  $("wx-resort").addEventListener("change", (event) => selectResort(event.target.value, false));
+  $("refresh").addEventListener("click", () => loadWeather(true));
+  $("refresh-2").addEventListener("click", () => loadWeather(true));
+  $("theme").addEventListener("click", () => {
+    const next = currentTheme() === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem(THEME_KEY, next); } catch (err) { /* ignore */ }
+    renderThemeButton();
+  });
+  window.addEventListener("hashchange", () => {
+    const id = location.hash.slice(1);
+    if (id && id !== state.selected) selectResort(id, false);
+  });
+}
+
+async function init() {
+  bind();
+  renderThemeButton();
+  let data;
+  try {
+    const res = await fetch("data/snow-report.json");
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    data = await res.json();
+  } catch (err) {
+    $("updated").textContent = "The snow report file did not load.";
+    return;
+  }
+  state.data = data;
+  state.resorts = rankResorts(data);
+  const hash = location.hash.slice(1);
+  const hashed = state.resorts.find((resort) => resort.id === hash);
+  const best = state.resorts.find((resort) => resort.open) || state.resorts[0];
+  state.selected = hashed ? hashed.id : best.id;
+  const label = `Last updated ${formatReportDate(data.reportDate)}${data.asOf ? ` Â· conditions as of ${data.asOf}` : ""}`;
+  $("updated").textContent = label;
+  $("updated").setAttribute("datetime", data.reportDate);
+  $("bar-updated").textContent = label;
+  if (data.scoring && data.scoring.note) $("rank-note").textContent = data.scoring.note;
+  renderMetrics();
+  renderBest();
+  renderPicks();
+  renderLists();
+  renderOutlook();
+  loadWeather(false);
+}
+
+init();
