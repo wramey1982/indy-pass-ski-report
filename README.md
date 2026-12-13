@@ -51,3 +51,11 @@ The public site is GitHub Pages for wramey1982/indy-pass-ski-report and is serve
 trailMapUrl holds each resort's official trail map link. Leave it alone during weekly updates. The Trail Map link is hidden when it is null.
 
 Visitors can type a starting address or ZIP in Driving from. The browser geocodes it (Nominatim, with Photon and Open-Meteo as fallbacks) and gets drive times to every resort with one OSRM table request. The default stays the stored Madbury figures, so driveMiles and driveMinutes in the JSON should remain Madbury values.
+
+## Phone features
+
+- **Weekend card** ranks the open mountains by the Saturday and Sunday forecast. On a Sunday it shows the next weekend. Sunday usually comes from Open-Meteo because the Weather Service forecast stops a day short. Closed mountains with an opening date before the weekend get an Opening soon badge.
+- **Jump chips and Back to top** sit under the header. The compare filters (state, Open only, My mountains, max drive) stay pinned while the list scrolls.
+- **Favorites** are stored on the device in localStorage (`indy-ne-fav-v1`). **Share** uses the phone's share sheet, or copies a `#resort-{id}` link.
+- **Freshness badge** in the header is built from `reportDate` plus the time in `asOf` (for example "about 4:50 PM ET"). Keep that time format when you update the report. Green is under 24 hours old, amber under 4 days, red older.
+- **Home screen**: `manifest.webmanifest` and `icons/`. Edit `icons/icon.svg` and push it; the workflow `.github/workflows/icons.yml` renders `apple-touch-icon.png`, `icon-192.png` and `icon-512.png` and commits them to the same branch.
