@@ -21,6 +21,7 @@ const state = {
   wxLoading: false,
   wxDone: 0,
   wxTotal: 0,
+  origin: null,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -43,6 +44,17 @@ function safeUrl(url) {
     return "";
   }
   return "";
+}
+
+function trailMapLink(resort, extraClass) {
+  const url = safeUrl(resort.trailMapUrl);
+  if (!url) return "";
+  const cls = extraClass ? ` class="${extraClass}"` : "";
+  return `<a${cls} href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="Trail map for ${esc(resort.name)} (opens in a new tab)">Trail Map</a>`;
+}
+
+function originShort() {
+  return state.origin ? state.origin.short : "Madbury";
 }
 
 function calendarDate(iso) {
@@ -188,7 +200,7 @@ function sortValue(resort, key) {
     case "trails": return resort.trailsOpen;
     case "lifts": return resort.liftsOpen;
     case "base": return resort.baseInches;
-    case "surface": return resort.surface && resort.surface !== "â" ? resort.surface : null;
+    case "surface": return resort.surface && resort.surface !== "—" ? resort.surface : null;
     case "snow": return resort.recentSnowInches;
     case "drive": return resort.driveMinutes;
     default: return resort.rank;
@@ -218,7 +230,7 @@ function filteredResorts() {
 }
 
 function directionsUrl(resort) {
-  const home = state.data.home;
+  const home = state.origin && state.origin.custom ? state.origin : state.data.home;
   const params = new URLSearchParams({
     api: "1",
     origin: `${home.lat},${home.lon}`,
@@ -229,13 +241,13 @@ function directionsUrl(resort) {
 }
 
 function trailsText(resort) {
-  if (resort.trailsOpen == null) return "â";
-  const pct = resort.percentOpen == null ? "" : ` Â· ${resort.percentOpen}%`;
+  if (resort.trailsOpen == null) return "—";
+  const pct = resort.percentOpen == null ? "" : ` · ${resort.percentOpen}%`;
   return `${resort.trailsOpen} / ${resort.trailsTotal}${pct}`;
 }
 
 function liftsText(resort) {
-  if (resort.liftsOpen == null) return "â";
+  if (resort.liftsOpen == null) return "—";
   return `${resort.liftsOpen} / ${resort.liftsTotal}`;
 }
 
@@ -255,11 +267,11 @@ function bestParagraph(resorts) {
   const best = open[0];
   const closest = open.slice().sort((a, b) => a.driveMinutes - b.driveMinutes)[0];
   const snowiest = open.slice().sort((a, b) => (b.recentSnowInches ?? -1) - (a.recentSnowInches ?? -1))[0];
-  const surface = !best.surface || best.surface === "â" || best.surface === "Not reported"
+  const surface = !best.surface || best.surface === "—" || best.surface === "Not reported"
     ? "The surface was not reported."
     : `The surface is ${best.surface.toLowerCase()}.`;
   const sentences = [
-    `${placeName(best)} is the best mountain today: ${best.trailsOpen} of ${best.trailsTotal} trails and ${best.liftsOpen} of ${best.liftsTotal} lifts are open (${best.percentOpen}%), with ${article(best.base)} base. ${surface} It is ${proseMiles(best.driveMiles)} and about ${proseDuration(best.driveMinutes)} from Madbury.`,
+    `${placeName(best)} is the best mountain today: ${best.trailsOpen} of ${best.trailsTotal} trails and ${best.liftsOpen} of ${best.liftsTotal} lifts are open (${best.percentOpen}%), with ${article(best.base)} base. ${surface} It is ${proseMiles(best.driveMiles)} and about ${proseDuration(best.driveMinutes)} from ${originShort()}.`,
   ];
   if (closest.id !== best.id) {
     const underTwo = open.filter((resort) => resort.driveMinutes < 120);
@@ -282,12 +294,12 @@ function bestParagraph(resorts) {
 
 function pickReason(role, resort, open) {
   if (role === "Best overall") {
-    return `Most trails open (${resort.trailsOpen} of ${resort.trailsTotal}) on a ${resort.base} base, ${proseMiles(resort.driveMiles)} from Madbury.`;
+    return `Most trails open (${resort.trailsOpen} of ${resort.trailsTotal}) on a ${resort.base} base, ${proseMiles(resort.driveMiles)} from ${originShort()}.`;
   }
   if (role === "Shortest open drive") {
     const underTwo = open.filter((item) => item.driveMinutes < 120);
     const only = underTwo.length === 1 && underTwo[0].id === resort.id ? " It is the only open mountain under two hours." : "";
-    return `${proseMiles(resort.driveMiles)} and ${proseDuration(resort.driveMinutes)} from Madbury, with ${resort.trailsOpen} trails open.${only}`;
+    return `${proseMiles(resort.driveMiles)} and ${proseDuration(resort.driveMinutes)} from ${originShort()}, with ${resort.trailsOpen} trails open.${only}`;
   }
   if (role === "Most recent snow") {
     return `${resort.recentSnow}, with ${resort.trailsOpen} of ${resort.trailsTotal} trails open. The drive is ${proseDuration(resort.driveMinutes)}.`;
@@ -316,7 +328,7 @@ function topPicks(resorts) {
 function stateMix(open) {
   const counts = { NH: 0, VT: 0, ME: 0 };
   open.forEach((resort) => { counts[resort.state] = (counts[resort.state] || 0) + 1; });
-  return `NH ${counts.NH} Â· VT ${counts.VT} Â· ME ${counts.ME}`;
+  return `NH ${counts.NH} · VT ${counts.VT} · ME ${counts.ME}`;
 }
 
 function renderMetrics() {
@@ -331,9 +343,9 @@ function renderMetrics() {
   const snow = open.slice().sort((a, b) => (b.recentSnowInches ?? -1) - (a.recentSnowInches ?? -1))[0];
   const cards = [
     [`${open.length} of ${state.resorts.length}`, "Open today", stateMix(open)],
-    [`${most.trailsOpen} trails`, "Most terrain open", `${most.name} Â· ${most.percentOpen}%`],
-    [`${formatMi(closest.driveMiles)} mi`, "Closest open", `${closest.name} Â· ${shortDur(closest.driveMinutes).replace(" ", "\u00a0")}`],
-    [`${snow.recentSnowInches == null ? "â" : snow.recentSnowInches + '"'}`, "Most recent snow", snow.name],
+    [`${most.trailsOpen} trails`, "Most terrain open", `${most.name} · ${most.percentOpen}%`],
+    [`${formatMi(closest.driveMiles)} mi`, "Closest open", `${closest.name} · ${shortDur(closest.driveMinutes).replace(" ", "\u00a0")}`],
+    [`${snow.recentSnowInches == null ? "—" : snow.recentSnowInches + '"'}`, "Most recent snow", snow.name],
   ];
   host.innerHTML = cards.map(([value, label, detail]) =>
     `<article class="metric"><strong>${esc(value)}</strong><span>${esc(label)}</span><span>${esc(detail)}</span></article>`
@@ -353,10 +365,10 @@ function renderBest() {
   const stats = [
     ["Trails", trailsText(best)],
     ["Lifts", liftsText(best)],
-    ["Base", best.base || "â"],
-    ["Surface", best.surface || "â"],
-    ["Recent snow", best.recentSnow || "â"],
-    ["From Madbury", `${formatMi(best.driveMiles)} mi Â· ${shortDur(best.driveMinutes)}`],
+    ["Base", best.base || "—"],
+    ["Surface", best.surface || "—"],
+    ["Recent snow", best.recentSnow || "—"],
+    [`From ${originShort()}`, `${formatMi(best.driveMiles)} mi · ${shortDur(best.driveMinutes)}`],
   ];
   $("best-stats").innerHTML = stats.map(([label, value]) =>
     `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`
@@ -377,10 +389,13 @@ function renderPicks() {
       <dl class="pick-stats">
         <div><dt>Trails</dt><dd>${esc(trailsText(resort))}</dd></div>
         <div><dt>Lifts</dt><dd>${esc(liftsText(resort))}</dd></div>
-        <div><dt>Base</dt><dd>${esc(resort.base || "â")}</dd></div>
-        <div><dt>Drive</dt><dd>${esc(formatMi(resort.driveMiles))} mi Â· ${esc(shortDur(resort.driveMinutes))}</dd></div>
+        <div><dt>Base</dt><dd>${esc(resort.base || "—")}</dd></div>
+        <div><dt>Drive</dt><dd>${esc(formatMi(resort.driveMiles))} mi · ${esc(shortDur(resort.driveMinutes))}</dd></div>
       </dl>
-      <button type="button" class="forecast-btn" data-select="${esc(resort.id)}" data-scroll="1">7-day forecast</button>
+      <div class="row-links pick-links">
+        ${trailMapLink(resort)}
+        <button type="button" class="forecast-btn" data-select="${esc(resort.id)}" data-scroll="1">7-day forecast</button>
+      </div>
     </article>`;
   }).join("");
 }
@@ -416,6 +431,7 @@ function renderLists() {
         ${note}
         <div class="row-links">
           ${report ? `<a href="${esc(report)}" target="_blank" rel="noopener noreferrer">Snow report</a>` : ""}
+          ${trailMapLink(resort)}
           <a href="${esc(directionsUrl(resort))}" target="_blank" rel="noopener noreferrer">Directions</a>
           <button type="button" class="text-btn" data-select="${esc(resort.id)}" data-scroll="1">7-day forecast</button>
         </div>
@@ -424,9 +440,9 @@ function renderLists() {
       <td>${badge(resort)}</td>
       <td class="num">${esc(trailsText(resort))}</td>
       <td class="num">${esc(liftsText(resort))}</td>
-      <td>${esc(resort.base || "â")}</td>
-      <td>${esc(resort.surface || "â")}</td>
-      <td>${esc(resort.recentSnow || "â")}</td>
+      <td>${esc(resort.base || "—")}</td>
+      <td>${esc(resort.surface || "—")}</td>
+      <td>${esc(resort.recentSnow || "—")}</td>
       <td class="num"><span class="drive-mi">${esc(formatMi(resort.driveMiles))} mi</span><span class="drive-min">${esc(shortDur(resort.driveMinutes))}</span></td>
     </tr>`;
   }).join("");
@@ -442,13 +458,14 @@ function renderLists() {
       <dl>
         <div><dt>Trails</dt><dd>${esc(trailsText(resort))}</dd></div>
         <div><dt>Lifts</dt><dd>${esc(liftsText(resort))}</dd></div>
-        <div><dt>Base</dt><dd>${esc(resort.base || "â")}</dd></div>
-        <div><dt>Surface</dt><dd>${esc(resort.surface || "â")}</dd></div>
-        <div><dt>Recent snow</dt><dd>${esc(resort.recentSnow || "â")}</dd></div>
-        <div><dt>Drive from Madbury</dt><dd>${esc(formatMi(resort.driveMiles))} mi Â· ${esc(shortDur(resort.driveMinutes))}</dd></div>
+        <div><dt>Base</dt><dd>${esc(resort.base || "—")}</dd></div>
+        <div><dt>Surface</dt><dd>${esc(resort.surface || "—")}</dd></div>
+        <div><dt>Recent snow</dt><dd>${esc(resort.recentSnow || "—")}</dd></div>
+        <div><dt>Drive from ${esc(originShort())}</dt><dd>${esc(formatMi(resort.driveMiles))} mi · ${esc(shortDur(resort.driveMinutes))}</dd></div>
       </dl>
       <div class="row-links">
         ${report ? `<a href="${esc(report)}" target="_blank" rel="noopener noreferrer">Snow report</a>` : ""}
+        ${trailMapLink(resort)}
         <a href="${esc(directionsUrl(resort))}" target="_blank" rel="noopener noreferrer">Directions</a>
         <button type="button" class="forecast-btn" data-select="${esc(resort.id)}" data-scroll="1">7-day forecast</button>
       </div>
@@ -827,7 +844,7 @@ function weatherStatus() {
   if (nws) parts.push("National Weather Service");
   if (meteo) parts.push(`Open-Meteo filled in ${meteo}`);
   if (state.wxSavedAt) parts.push(`saved ${ago(state.wxSavedAt)}`);
-  return parts.join(" Â· ");
+  return parts.join(" · ");
 }
 
 function formatVis(miles) {
@@ -837,14 +854,14 @@ function formatVis(miles) {
 }
 
 function formatAmount(day) {
-  const chance = day.precipChance == null ? "Chance â" : `${Math.round(day.precipChance)}%`;
-  const liquid = day.precipInches == null ? "amount â" : `${day.precipInches < 0.005 ? "0.00" : day.precipInches.toFixed(2)}" liquid`;
-  const snow = day.snowInches != null && day.snowInches >= 0.05 ? ` Â· ${day.snowInches.toFixed(1)}" snow` : "";
-  return `${chance} Â· ${liquid}${snow}`;
+  const chance = day.precipChance == null ? "Chance —" : `${Math.round(day.precipChance)}%`;
+  const liquid = day.precipInches == null ? "amount —" : `${day.precipInches < 0.005 ? "0.00" : day.precipInches.toFixed(2)}" liquid`;
+  const snow = day.snowInches != null && day.snowInches >= 0.05 ? ` · ${day.snowInches.toFixed(1)}" snow` : "";
+  return `${chance} · ${liquid}${snow}`;
 }
 
 function windLine(day) {
-  const base = day.wind || (day.windMph != null ? `${Math.round(day.windMph)} mph` : "Wind â");
+  const base = day.wind || (day.windMph != null ? `${Math.round(day.windMph)} mph` : "Wind —");
   if (day.gustMph != null && day.gustMph >= 20) return `${base}, gust ${Math.round(day.gustMph)} mph`;
   return base;
 }
@@ -862,14 +879,14 @@ function renderWeather() {
   const rec = state.wx[state.selected];
   if (!rec || !rec.days || !rec.days.length) {
     host.style.display = "block";
-    host.innerHTML = `<p class="wx-wait">${state.wxLoading ? "Loading this mountain's forecastâ¦" : "Forecast unavailable for this mountain. Use Refresh weather to try again."}</p>`;
+    host.innerHTML = `<p class="wx-wait">${state.wxLoading ? "Loading this mountain's forecast…" : "Forecast unavailable for this mountain. Use Refresh weather to try again."}</p>`;
     return;
   }
   host.style.display = "";
   host.innerHTML = rec.days.map((day) => {
     const labels = dayLabels(day.date);
-    const high = day.high == null ? "â" : `${day.high}Â°`;
-    const low = day.low == null ? "" : ` / ${day.low}Â°`;
+    const high = day.high == null ? "—" : `${day.high}°`;
+    const low = day.low == null ? "" : ` / ${day.low}°`;
     return `<article class="wx-day">
       <div class="dow">${esc(labels.wd)}</div>
       <div class="dom">${esc(labels.md)}</div>
@@ -898,11 +915,11 @@ function outlookText(days, resort) {
   if (!wet.length) {
     const highs = days.map((day) => day.high).filter((n) => n != null);
     if (!highs.length) return `A 7-day forecast is in for ${resort.name}.`;
-    return `The week ahead at ${resort.name} looks mostly dry, with daytime highs from ${Math.min(...highs)}Â° to ${Math.max(...highs)}Â°.`;
+    return `The week ahead at ${resort.name} looks mostly dry, with daytime highs from ${Math.min(...highs)}° to ${Math.max(...highs)}°.`;
   }
   const bits = wet.slice(0, 2).map((day) => {
     const amount = day.precipInches != null && day.precipInches >= 0.05 ? `, about ${day.precipInches.toFixed(2)} inches` : "";
-    const temp = day.high == null ? "" : ` ${day.high}Â°,`;
+    const temp = day.high == null ? "" : ` ${day.high}°,`;
     const chance = day.precipChance == null ? precipWord(day) : `${article(Math.round(day.precipChance) + "%")} chance of ${precipWord(day)}`;
     return `${weekdayLong(day.date)}${temp} ${chance}${amount}`;
   });
@@ -911,12 +928,12 @@ function outlookText(days, resort) {
     .filter((item) => item.open && item.baseInches != null && item.baseInches < 15)
     .sort((a, b) => a.baseInches - b.baseInches)
     .map((item) => item.name);
-  if (thin.length) text += ` The thinnest bases â ${joinNames(thin)} â are the most exposed.`;
+  if (thin.length) text += ` The thinnest bases — ${joinNames(thin)} — are the most exposed.`;
   const later = days.slice(wet.length ? 2 : 3);
   const laterDry = later.length && later.every((day) => (day.precipChance ?? 0) < 30 && (day.precipInches ?? 0) < 0.05);
   if (laterDry) {
     const highs = later.map((day) => day.high).filter((n) => n != null);
-    if (highs.length) text += ` After that it looks drier, with highs ${Math.min(...highs)}â${Math.max(...highs)}Â°.`;
+    if (highs.length) text += ` After that it looks drier, with highs ${Math.min(...highs)}–${Math.max(...highs)}°.`;
   }
   return text;
 }
@@ -932,14 +949,14 @@ function renderOutlook() {
   }
   const rec = state.wx[best.id];
   if (!rec || !rec.days || !rec.days.length) {
-    el.textContent = state.wxLoading ? "Loading the 7-day forecastâ¦" : "";
+    el.textContent = state.wxLoading ? "Loading the 7-day forecast…" : "";
     mini.innerHTML = "";
     return;
   }
   el.textContent = outlookText(rec.days, best);
   mini.innerHTML = rec.days.map((day) => {
     const labels = dayLabels(day.date);
-    const high = day.high == null ? "â" : `${day.high}Â°`;
+    const high = day.high == null ? "—" : `${day.high}°`;
     return `<div class="mini">${icon(day.kind)}<div>${esc(labels.wd)}</div><strong>${esc(high)}</strong></div>`;
   }).join("");
 }
@@ -948,7 +965,7 @@ function setRefreshBusy(busy) {
   ["refresh", "refresh-2"].forEach((id) => {
     const button = $(id);
     button.disabled = busy;
-    button.textContent = busy ? "Refreshingâ¦" : "Refresh";
+    button.textContent = busy ? "Refreshing…" : "Refresh";
     button.setAttribute("aria-label", busy ? "Refreshing weather" : "Refresh weather");
   });
 }
@@ -1075,6 +1092,276 @@ function bind() {
   });
 }
 
+/* ---------- Featured: open terrain and drive time ---------- */
+
+function renderTerrain() {
+  const list = $("terrain-list");
+  if (!list) return;
+  const open = state.resorts.filter((r) => r.open)
+    .slice()
+    .sort((a, b) => (b.trailsOpen || 0) - (a.trailsOpen || 0) || a.driveMinutes - b.driveMinutes || a.name.localeCompare(b.name));
+  $("terrain-lead").textContent = open.length
+    ? `Open mountains ranked by trails open, with the drive from ${originShort()}.`
+    : "No mountains are open in this report yet.";
+  if (!open.length) {
+    list.innerHTML = '<li class="terrain-empty">Check back once lifts start spinning.</li>';
+    return;
+  }
+  list.innerHTML = open.map((r, i) => {
+    const total = r.trailsTotal || 0;
+    const pct = total ? Math.max(0, Math.min(100, Math.round(((r.trailsOpen || 0) / total) * 100))) : 0;
+    return `<li class="terrain-row${i === 0 ? " is-top" : ""}">
+      <div class="terrain-name"><button type="button" class="name-btn" data-select="${esc(r.id)}" data-scroll="1">${esc(r.name)}</button> <span class="terrain-state">(${esc(r.state)})</span></div>
+      <div class="terrain-bar" role="img" aria-label="${esc(r.trailsOpen)} of ${esc(total)} trails open"><span style="width:${pct}%"></span></div>
+      <div class="terrain-count">${esc(r.trailsOpen)} of ${esc(total)} trails</div>
+      <div class="terrain-drive">${esc(formatMi(r.driveMiles))} mi · ${esc(shortDur(r.driveMinutes))}</div>
+    </li>`;
+  }).join("");
+}
+
+function renderBestLinks() {
+  const host = $("best-links");
+  if (!host) return;
+  const best = state.resorts.find((r) => r.open) || state.resorts[0];
+  host.innerHTML = best ? trailMapLink(best) : "";
+}
+
+function renderOriginLabels() {
+  const short = originShort();
+  const custom = !!(state.origin && state.origin.custom);
+  document.querySelectorAll("[data-origin-short]").forEach((el) => { el.textContent = short; });
+  const lead = $("picks-lead");
+  if (lead) lead.textContent = `Three ways to choose, from this week's snow and the drive from ${short}.`;
+  const cmp = $("compare-lead");
+  if (cmp) cmp.textContent = `Open areas are ranked first. Drive time is free-flow from ${custom ? state.origin.label : "Madbury"}, with no traffic.`;
+  $("origin-reset").hidden = !custom;
+}
+
+function renderAll() {
+  renderOriginLabels();
+  renderTerrain();
+  renderMetrics();
+  renderBest();
+  renderBestLinks();
+  renderPicks();
+  renderLists();
+  renderOutlook();
+}
+
+/* ---------- Starting address ---------- */
+
+const ORIGIN_KEY = "indy-ne-origin-v1";
+let originRequest = 0;
+
+function homeOrigin() {
+  const home = state.data.home || {};
+  return { custom: false, label: "Madbury, NH", short: "Madbury", lat: home.lat, lon: home.lon, query: "" };
+}
+
+function setOriginStatus(text, kind) {
+  const el = $("origin-status");
+  el.textContent = text;
+  el.classList.toggle("is-error", kind === "error");
+  el.classList.toggle("is-busy", kind === "busy");
+}
+
+function applyHomeDrives() {
+  state.data.resorts.forEach((r) => {
+    r.driveMiles = r.homeDriveMiles;
+    r.driveMinutes = r.homeDriveMinutes;
+  });
+}
+
+function useHomeOrigin(notice) {
+  applyHomeDrives();
+  state.origin = homeOrigin();
+  state.resorts = rankResorts(state.data);
+  renderAll();
+  setOriginStatus(notice || "Drive times from Madbury, NH", notice ? "error" : "");
+}
+
+function saveOrigin(value) {
+  try {
+    if (value) localStorage.setItem(ORIGIN_KEY, JSON.stringify(value));
+    else localStorage.removeItem(ORIGIN_KEY);
+  } catch (err) { /* ignore */ }
+}
+
+function loadSavedOrigin() {
+  try {
+    const raw = localStorage.getItem(ORIGIN_KEY);
+    if (!raw) return null;
+    const v = JSON.parse(raw);
+    if (v && typeof v.query === "string" && Number.isFinite(v.lat) && Number.isFinite(v.lon)) return v;
+  } catch (err) { /* ignore */ }
+  return null;
+}
+
+async function fetchWithTimeout(url, ms) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  try {
+    const res = await fetch(url, { signal: ctrl.signal, headers: { Accept: "application/json" } });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const STATE_ABBR = {
+  Alabama: "AL", Alaska: "AK", Arizona: "AZ", Arkansas: "AR", California: "CA", Colorado: "CO", Connecticut: "CT",
+  Delaware: "DE", "District of Columbia": "DC", Florida: "FL", Georgia: "GA", Hawaii: "HI", Idaho: "ID", Illinois: "IL",
+  Indiana: "IN", Iowa: "IA", Kansas: "KS", Kentucky: "KY", Louisiana: "LA", Maine: "ME", Maryland: "MD",
+  Massachusetts: "MA", Michigan: "MI", Minnesota: "MN", Mississippi: "MS", Missouri: "MO", Montana: "MT", Nebraska: "NE",
+  Nevada: "NV", "New Hampshire": "NH", "New Jersey": "NJ", "New Mexico": "NM", "New York": "NY", "North Carolina": "NC",
+  "North Dakota": "ND", Ohio: "OH", Oklahoma: "OK", Oregon: "OR", Pennsylvania: "PA", "Rhode Island": "RI",
+  "South Carolina": "SC", "South Dakota": "SD", Tennessee: "TN", Texas: "TX", Utah: "UT", Vermont: "VT", Virginia: "VA",
+  Washington: "WA", "West Virginia": "WV", Wisconsin: "WI", Wyoming: "WY",
+};
+
+function abbrState(name) {
+  if (!name) return "";
+  if (name.length === 2) return name.toUpperCase();
+  return STATE_ABBR[name] || name;
+}
+
+function placeLabel(place, st) {
+  const a = abbrState(st);
+  if (place && a) return `${place}, ${a}`;
+  return place || a || "";
+}
+
+async function geocodePlace(query) {
+  const q = query.trim();
+  const zipOnly = /^\d{5}(-\d{4})?$/.test(q);
+  // 1. Nominatim (OpenStreetMap)
+  try {
+    const param = zipOnly ? `postalcode=${q.slice(0, 5)}` : `q=${encodeURIComponent(q)}`;
+    const rows = await fetchWithTimeout(`https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=1&countrycodes=us&${param}`, 9000);
+    if (Array.isArray(rows) && rows.length) {
+      const r = rows[0];
+      const a = r.address || {};
+      const place = a.city || a.town || a.village || a.hamlet || a.municipality || a.suburb || (r.name || "").trim();
+      const label = placeLabel(place, a.state) || (r.display_name || q).split(",").slice(0, 2).join(",").trim();
+      return { lat: Number(r.lat), lon: Number(r.lon), label, short: place || label };
+    }
+  } catch (err) { /* try fallback */ }
+  // 2. Photon fallback (skip pure ZIPs, which it handles poorly)
+  if (!zipOnly) {
+    try {
+      const data = await fetchWithTimeout(`https://photon.komoot.io/api/?limit=5&lang=en&q=${encodeURIComponent(q)}`, 9000);
+      const f = (data.features || []).find((x) => x.properties && (x.properties.countrycode === "US"));
+      if (f) {
+        const p = f.properties;
+        const place = p.city || (["city", "town", "village", "hamlet"].includes(p.type) ? p.name : "") || p.name;
+        const label = placeLabel(place, p.state) || q;
+        return { lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], label, short: place || label };
+      }
+    } catch (err) { /* try fallback */ }
+  }
+  // 3. Open-Meteo geocoding fallback (place names, not ZIPs)
+  if (!zipOnly) {
+    try {
+      const name = q.split(",")[0].trim();
+      const data = await fetchWithTimeout(`https://geocoding-api.open-meteo.com/v1/search?count=5&language=en&countryCode=US&name=${encodeURIComponent(name)}`, 9000);
+      const hint = (q.split(",")[1] || "").trim().toLowerCase();
+      const list = data.results || [];
+      const r = list.find((x) => hint && ((x.admin1 || "").toLowerCase() === hint || abbrState(x.admin1).toLowerCase() === hint)) || list[0];
+      if (r) {
+        const label = placeLabel(r.name, r.admin1);
+        return { lat: r.latitude, lon: r.longitude, label, short: r.name };
+      }
+    } catch (err) { /* give up */ }
+  }
+  return null;
+}
+
+async function routeFrom(lat, lon) {
+  const resorts = state.data.resorts;
+  const coords = [`${lon},${lat}`, ...resorts.map((r) => `${r.lon},${r.lat}`)].join(";");
+  const data = await fetchWithTimeout(`https://router.project-osrm.org/table/v1/driving/${coords}?sources=0&annotations=distance,duration`, 15000);
+  if (!data || data.code !== "Ok" || !data.distances || !data.durations) throw new Error("routing failed");
+  const dist = data.distances[0].slice(1);
+  const dur = data.durations[0].slice(1);
+  if (dist.length !== resorts.length || dist.some((d) => d == null) || dur.some((d) => d == null)) throw new Error("incomplete route");
+  return resorts.map((r, i) => ({
+    id: r.id,
+    miles: Math.round((dist[i] / 1609.344) * 10) / 10,
+    minutes: Math.round(dur[i] / 60),
+  }));
+}
+
+function applyDrives(routes) {
+  const byId = new Map(routes.map((x) => [x.id, x]));
+  state.data.resorts.forEach((r) => {
+    const x = byId.get(r.id);
+    if (x) { r.driveMiles = x.miles; r.driveMinutes = x.minutes; }
+  });
+}
+
+async function changeOrigin(query, opts) {
+  const silent = opts && opts.restore;
+  const q = String(query || "").trim();
+  const ticket = ++originRequest;
+  if (!q) {
+    saveOrigin(null);
+    useHomeOrigin(silent ? "" : "Enter an address or ZIP. Showing drive times from Madbury, NH.");
+    return;
+  }
+  const go = $("origin-go");
+  go.disabled = true;
+  $("origin-panel").setAttribute("aria-busy", "true");
+  setOriginStatus(`Looking up "${q}" and calculating drive times…`, "busy");
+  try {
+    let place = opts && opts.place;
+    if (!place) place = await geocodePlace(q);
+    if (ticket !== originRequest) return;
+    if (!place || !Number.isFinite(place.lat) || !Number.isFinite(place.lon)) {
+      saveOrigin(null);
+      useHomeOrigin(`Couldn't find "${q}". Showing drive times from Madbury, NH.`);
+      return;
+    }
+    let routes;
+    try {
+      routes = await routeFrom(place.lat, place.lon);
+    } catch (err) {
+      if (ticket !== originRequest) return;
+      useHomeOrigin("Drive times couldn't be calculated right now. Showing drive times from Madbury, NH.");
+      return;
+    }
+    if (ticket !== originRequest) return;
+    applyDrives(routes);
+    state.origin = { custom: true, label: place.label, short: place.short || place.label, lat: place.lat, lon: place.lon, query: q };
+    state.resorts = rankResorts(state.data);
+    renderAll();
+    setOriginStatus(`Drive times from ${place.label}`, "");
+    saveOrigin({ query: q, lat: place.lat, lon: place.lon, label: place.label, short: state.origin.short });
+  } finally {
+    if (ticket === originRequest) {
+      go.disabled = false;
+      $("origin-panel").removeAttribute("aria-busy");
+    }
+  }
+}
+
+function bindOrigin() {
+  const form = $("origin-form");
+  if (!form) return;
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    changeOrigin($("origin-input").value);
+  });
+  $("origin-reset").addEventListener("click", () => {
+    originRequest++;
+    $("origin-input").value = "";
+    saveOrigin(null);
+    useHomeOrigin("");
+    $("origin-go").disabled = false;
+    $("origin-panel").removeAttribute("aria-busy");
+  });
+}
+
 async function init() {
   bind();
   renderThemeButton();
@@ -1088,22 +1375,26 @@ async function init() {
     return;
   }
   state.data = data;
+  data.resorts.forEach((r) => { r.homeDriveMiles = r.driveMiles; r.homeDriveMinutes = r.driveMinutes; });
+  state.origin = homeOrigin();
   state.resorts = rankResorts(data);
   const hash = location.hash.slice(1);
   const hashed = state.resorts.find((resort) => resort.id === hash);
   const best = state.resorts.find((resort) => resort.open) || state.resorts[0];
   state.selected = hashed ? hashed.id : best.id;
-  const label = `Last updated ${formatReportDate(data.reportDate)}${data.asOf ? ` Â· conditions as of ${data.asOf}` : ""}`;
+  const label = `Last updated ${formatReportDate(data.reportDate)}${data.asOf ? ` · conditions as of ${data.asOf}` : ""}`;
   $("updated").textContent = label;
   $("updated").setAttribute("datetime", data.reportDate);
   $("bar-updated").textContent = label;
   if (data.scoring && data.scoring.note) $("rank-note").textContent = data.scoring.note;
-  renderMetrics();
-  renderBest();
-  renderPicks();
-  renderLists();
-  renderOutlook();
+  bindOrigin();
+  renderAll();
   loadWeather(false);
+  const saved = loadSavedOrigin();
+  if (saved) {
+    $("origin-input").value = saved.query;
+    changeOrigin(saved.query, { restore: true, place: { lat: saved.lat, lon: saved.lon, label: saved.label || saved.query, short: saved.short || saved.label || saved.query } });
+  }
 }
 
 init();
