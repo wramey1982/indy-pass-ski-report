@@ -524,8 +524,8 @@ th button {
   min-height: 44px;
   text-align: left;
 }
-th[aria-sort="ascending"] button::after { content: " â"; }
-th[aria-sort="descending"] button::after { content: " â"; }
+th[aria-sort="ascending"] button::after { content: " ↑"; }
+th[aria-sort="descending"] button::after { content: " ↓"; }
 thead th {
   position: sticky;
   top: 0;
@@ -635,4 +635,118 @@ code {
   .table-wrap { display: block !important; max-height: none; overflow: visible; }
   .resort-cards { display: none !important; }
   thead th, th:first-child, tbody th { position: static; }
+}
+
+/* Trail Map links */
+.row-links a[aria-label^="Trail map"] { font-weight: 700; }
+.best-links { margin-top: 14px; }
+.best-links:empty { display: none; }
+.pick-links { margin-top: 12px; }
+
+/* Starting address */
+.origin {
+  margin: 18px 0 0;
+  padding: 16px 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+}
+.origin-form { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.origin-form label { font-weight: 700; }
+.origin-form input {
+  flex: 1 1 220px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+}
+.origin-go {
+  min-height: 44px;
+  padding: 8px 22px;
+  border-radius: 12px;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+.origin-go:disabled { opacity: 0.65; cursor: progress; }
+.origin-reset {
+  min-height: 44px;
+  padding: 6px 4px;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font-weight: 700;
+  text-decoration: underline;
+}
+.origin-status { margin: 8px 0 0; color: var(--muted); font-size: 0.95rem; }
+.origin-status.is-error { color: var(--copper-text); font-weight: 600; }
+.origin-status.is-busy { font-style: italic; }
+
+/* Open terrain and drive time */
+.terrain {
+  --bar-strong: #1d5fd1;
+  --bar-soft: #8db4f2;
+  --bar-track: #e6e9ee;
+  margin: 18px 0 0;
+  padding: 26px 28px 22px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  box-shadow: var(--shadow);
+}
+.terrain h2 { margin: 0; }
+.terrain .section-lead { margin: 4px 0 0; }
+.terrain-list { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 18px; }
+.terrain-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 2fr) auto;
+  grid-template-areas:
+    "name bar count"
+    "drive bar count";
+  column-gap: 22px;
+  align-items: center;
+}
+.terrain-name { grid-area: name; font-weight: 700; min-width: 0; overflow-wrap: anywhere; line-height: 1.25; }
+.terrain-name .name-btn { text-align: left; }
+.terrain-state { color: var(--muted); font-weight: 600; }
+.terrain-drive { grid-area: drive; color: var(--muted); font-size: 0.92rem; margin-top: 2px; }
+.terrain-bar { grid-area: bar; height: 14px; border-radius: 999px; background: var(--bar-track); overflow: hidden; }
+.terrain-bar span { display: block; height: 100%; border-radius: 999px; background: var(--bar-soft); min-width: 4px; }
+.terrain-row.is-top .terrain-bar span { background: var(--bar-strong); }
+.terrain-count { grid-area: count; text-align: right; font-weight: 700; white-space: nowrap; min-width: 7.5em; }
+.terrain-empty { color: var(--muted); }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .terrain {
+    --bar-strong: #4f8df7;
+    --bar-soft: #3b629e;
+    --bar-track: #243444;
+  }
+}
+:root[data-theme="dark"] .terrain {
+  --bar-strong: #4f8df7;
+  --bar-soft: #3b629e;
+  --bar-track: #243444;
+}
+
+@media (max-width: 640px) {
+  .terrain { padding: 20px 16px 16px; }
+  .terrain-list { gap: 16px; }
+  .terrain-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "name count"
+      "bar bar"
+      "drive drive";
+    row-gap: 6px;
+    column-gap: 12px;
+  }
+  .terrain-bar { height: 12px; }
+  .origin { padding: 14px; }
+  .origin-form label { flex: 1 0 100%; }
 }

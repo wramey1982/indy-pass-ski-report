@@ -1,7 +1,7 @@
 {
   "reportDate": "2026-12-13",
   "asOf": "about 1:00 PM ET",
-  "season": "2026â27",
+  "season": "2026–27",
   "editorNote": "Weekly update: change reportDate, asOf, and each resort's open, liftsOpen, liftsTotal, trailsOpen, trailsTotal, percentOpen, base, baseInches, surface, recentSnow, recentSnowInches, note, and reportUrl. Use null for unknown counts. Leave id, lat, lon, driveMiles, and driveMinutes alone unless a base moves. The page computes the ranking.",
   "home": {
     "name": "Madbury, NH",
@@ -36,7 +36,7 @@
       "trailsOpen": 15,
       "trailsTotal": 62,
       "percentOpen": 24,
-      "base": "30â35\"",
+      "base": "30–35\"",
       "baseInches": 32.5,
       "surface": "Machine Groomed",
       "recentSnow": "2\" (5-day); 0\" new today",
@@ -47,7 +47,8 @@
       "lon": -71.53648,
       "geocodeName": "Waterville Valley Resort",
       "driveMiles": 95.4,
-      "driveMinutes": 141
+      "driveMinutes": 141,
+      "trailMapUrl": "https://www.waterville.com/maps"
     },
     {
       "id": "ragged",
@@ -60,7 +61,7 @@
       "trailsOpen": 5,
       "trailsTotal": 57,
       "percentOpen": 9,
-      "base": "12â42\"",
+      "base": "12–42\"",
       "baseInches": 27,
       "surface": "Machine Groomed",
       "recentSnow": "0\" (5-day)",
@@ -71,7 +72,8 @@
       "lon": -71.84479,
       "geocodeName": "Ragged Mountain Resort",
       "driveMiles": 64.1,
-      "driveMinutes": 117
+      "driveMinutes": 117,
+      "trailMapUrl": "https://www.raggedmountainresort.com/mountain-report-cams/#trails"
     },
     {
       "id": "blacknh",
@@ -84,7 +86,7 @@
       "trailsOpen": 5,
       "trailsTotal": 68,
       "percentOpen": 7,
-      "base": "18â48\"",
+      "base": "18–48\"",
       "baseInches": 33,
       "surface": "Soft Groomed",
       "recentSnow": "0\" (24h)",
@@ -95,7 +97,8 @@
       "lon": -71.16454,
       "geocodeName": "Black Mountain",
       "driveMiles": 85.8,
-      "driveMinutes": 140
+      "driveMinutes": 140,
+      "trailMapUrl": "https://www.blackmt.com/trail-map"
     },
     {
       "id": "jay",
@@ -108,10 +111,10 @@
       "trailsOpen": 6,
       "trailsTotal": 82,
       "percentOpen": 7,
-      "base": "12â36\"",
+      "base": "12–36\"",
       "baseInches": 24,
       "surface": "Machine Groomed / Variable",
-      "recentSnow": "5\" (7-day); 0â1\" (24h)",
+      "recentSnow": "5\" (7-day); 0–1\" (24h)",
       "recentSnowInches": 5,
       "note": "",
       "reportUrl": "https://digital.jaypeakresort.com/conditions/",
@@ -119,7 +122,8 @@
       "lon": -72.50792,
       "geocodeName": "Jay Peak Resort",
       "driveMiles": 196.2,
-      "driveMinutes": 256
+      "driveMinutes": 256,
+      "trailMapUrl": "https://jaypeakresort.com/skiing-riding/snow-report-maps/trail-map"
     },
     {
       "id": "cannon",
@@ -132,7 +136,7 @@
       "trailsOpen": 7,
       "trailsTotal": 98,
       "percentOpen": 7,
-      "base": "5â16\"",
+      "base": "5–16\"",
       "baseInches": 10.5,
       "surface": "Machine Groomed",
       "recentSnow": "0\" (5-day)",
@@ -143,7 +147,8 @@
       "lon": -71.68444,
       "geocodeName": "Cannon Mountain Aerial Tramway",
       "driveMiles": 106.8,
-      "driveMinutes": 142
+      "driveMinutes": 142,
+      "trailMapUrl": "https://www.cannonmt.com/trail-map"
     },
     {
       "id": "burke",
@@ -156,18 +161,19 @@
       "trailsOpen": 3,
       "trailsTotal": 41,
       "percentOpen": 7,
-      "base": "0â24\"",
+      "base": "0–24\"",
       "baseInches": 12,
       "surface": "Machine Groomed / Variable",
       "recentSnow": "2\" (7-day); 0\" (24h)",
       "recentSnowInches": 2,
-      "note": "Lifts pause MonâFri to preserve snow",
+      "note": "Lifts pause Mon–Fri to preserve snow",
       "reportUrl": "https://www.skiburke.com/the-mountain/weather-conditions",
       "lat": 44.58012,
       "lon": -71.89671,
       "geocodeName": "Burke Mountain Resort",
       "driveMiles": 156.9,
-      "driveMinutes": 210
+      "driveMinutes": 210,
+      "trailMapUrl": "https://skiburke.com/component/content/article/trail-map?catid=8"
     },
     {
       "id": "midd",
@@ -191,7 +197,8 @@
       "lon": -72.95694,
       "geocodeName": "Middlebury College Snow Bowl",
       "driveMiles": 153.8,
-      "driveMinutes": 215
+      "driveMinutes": 215,
+      "trailMapUrl": "https://middleburysnowbowl.com/trail-map/"
     },
     {
       "id": "smuggs",
@@ -204,7 +211,7 @@
       "trailsOpen": 3,
       "trailsTotal": 78,
       "percentOpen": 4,
-      "base": "12â28\" (man-made)",
+      "base": "12–28\" (man-made)",
       "baseInches": 20,
       "surface": "Machine Groomed / Variable",
       "recentSnow": "1\" (5-day)",
@@ -215,7 +222,8 @@
       "lon": -72.76764,
       "geocodeName": "Smugglers' Notch Resort",
       "driveMiles": 182.8,
-      "driveMinutes": 250
+      "driveMinutes": 250,
+      "trailMapUrl": "https://www.smuggs.com/resort-info/trail-map/"
     },
     {
       "id": "bolton",
@@ -228,7 +236,7 @@
       "trailsOpen": 2,
       "trailsTotal": 71,
       "percentOpen": 3,
-      "base": "5â10\"",
+      "base": "5–10\"",
       "baseInches": 7.5,
       "surface": "Machine Groomed / Variable",
       "recentSnow": "2\" (7-day); 1\" (24h)",
@@ -239,7 +247,8 @@
       "lon": -72.84157,
       "geocodeName": "Bolton Valley Resort",
       "driveMiles": 174.2,
-      "driveMinutes": 235
+      "driveMinutes": 235,
+      "trailMapUrl": "https://www.boltonvalley.com/winter/trail-maps-snow-reports/trail-maps/"
     },
     {
       "id": "saddle",
@@ -263,7 +272,8 @@
       "lon": -70.52707,
       "geocodeName": "Saddleback Lodge",
       "driveMiles": 172.5,
-      "driveMinutes": 247
+      "driveMinutes": 247,
+      "trailMapUrl": "https://www.saddlebackmaine.com/trail-maps/"
     },
     {
       "id": "kingpine",
@@ -278,8 +288,8 @@
       "percentOpen": null,
       "base": "Not reported",
       "baseInches": null,
-      "surface": "â",
-      "recentSnow": "â",
+      "surface": "—",
+      "recentSnow": "—",
       "recentSnowInches": null,
       "note": "Plan to open Thu Dec 17",
       "reportUrl": "https://www.skinh.com/conditions/",
@@ -287,7 +297,8 @@
       "lon": -71.08653,
       "geocodeName": "King Pine",
       "driveMiles": 59.4,
-      "driveMinutes": 91
+      "driveMinutes": 91,
+      "trailMapUrl": "https://www.kingpine.com/the-mountain/trail-map/"
     },
     {
       "id": "tenney",
@@ -302,8 +313,8 @@
       "percentOpen": null,
       "base": "Not reported",
       "baseInches": null,
-      "surface": "â",
-      "recentSnow": "â",
+      "surface": "—",
+      "recentSnow": "—",
       "recentSnowInches": null,
       "note": "Plan to open Fri Dec 18",
       "reportUrl": "https://www.skinh.com/conditions/",
@@ -311,7 +322,8 @@
       "lon": -71.76872,
       "geocodeName": "Tenney Mountain Resort",
       "driveMiles": 82.9,
-      "driveMinutes": 120
+      "driveMinutes": 120,
+      "trailMapUrl": "https://skitenney.com/trail-map/"
     },
     {
       "id": "dartmouth",
@@ -326,8 +338,8 @@
       "percentOpen": null,
       "base": "Not reported",
       "baseInches": null,
-      "surface": "â",
-      "recentSnow": "â",
+      "surface": "—",
+      "recentSnow": "—",
       "recentSnowInches": null,
       "note": "Plan to open Fri Dec 18",
       "reportUrl": "https://www.skinh.com/conditions/",
@@ -335,7 +347,8 @@
       "lon": -72.09433,
       "geocodeName": "Dartmouth Skiway",
       "driveMiles": 112.6,
-      "driveMinutes": 166
+      "driveMinutes": 166,
+      "trailMapUrl": "https://dartmouthskiway.com/mountain-2/"
     },
     {
       "id": "bigrock",
@@ -350,8 +363,8 @@
       "percentOpen": null,
       "base": "Not reported",
       "baseInches": null,
-      "surface": "â",
-      "recentSnow": "â",
+      "surface": "—",
+      "recentSnow": "—",
       "recentSnowInches": null,
       "note": "Hoping to open Fri Dec 18",
       "reportUrl": "https://bigrockmaine.com/",
@@ -359,7 +372,8 @@
       "lon": -67.8214,
       "geocodeName": "Big Rock Mountain",
       "driveMiles": 330.6,
-      "driveMinutes": 408
+      "driveMinutes": 408,
+      "trailMapUrl": "https://bigrockmaine.com/mountain/trail-report/#trail-map"
     },
     {
       "id": "mcintyre",
@@ -374,8 +388,8 @@
       "percentOpen": null,
       "base": "Not reported",
       "baseInches": null,
-      "surface": "â",
-      "recentSnow": "â",
+      "surface": "—",
+      "recentSnow": "—",
       "recentSnowInches": null,
       "note": "Plan to open Sat Dec 19",
       "reportUrl": "https://www.skinh.com/conditions/",
@@ -383,7 +397,8 @@
       "lon": -71.44018,
       "geocodeName": "McIntyre Ski Area",
       "driveMiles": 36.2,
-      "driveMinutes": 57
+      "driveMinutes": 57,
+      "trailMapUrl": "https://www.mcintyreskiarea.com/hours-mountain-report/trail-map/"
     },
     {
       "id": "pats",
@@ -398,8 +413,8 @@
       "percentOpen": null,
       "base": "Not reported",
       "baseInches": null,
-      "surface": "â",
-      "recentSnow": "â",
+      "surface": "—",
+      "recentSnow": "—",
       "recentSnowInches": null,
       "note": "Plan to open Sat Dec 19",
       "reportUrl": "https://www.skinh.com/conditions/",
@@ -407,7 +422,8 @@
       "lon": -71.79448,
       "geocodeName": "Pats Peak",
       "driveMiles": 53.8,
-      "driveMinutes": 92
+      "driveMinutes": 92,
+      "trailMapUrl": "https://www.patspeak.com/the-mountain/mountain-info/trail-map/"
     },
     {
       "id": "lostvalley",
@@ -422,8 +438,8 @@
       "percentOpen": null,
       "base": "Not reported",
       "baseInches": null,
-      "surface": "â",
-      "recentSnow": "â",
+      "surface": "—",
+      "recentSnow": "—",
       "recentSnowInches": null,
       "note": "Projected Sat Dec 19",
       "reportUrl": "https://www.onthesnow.com/maine/skireport",
@@ -431,7 +447,8 @@
       "lon": -70.28417,
       "geocodeName": "Lost Valley Ski Area",
       "driveMiles": 89.3,
-      "driveMinutes": 127
+      "driveMinutes": 127,
+      "trailMapUrl": "https://www.lostvalleyski.com/the-mountain/"
     },
     {
       "id": "abram",
@@ -446,8 +463,8 @@
       "percentOpen": null,
       "base": "Not reported",
       "baseInches": null,
-      "surface": "â",
-      "recentSnow": "â",
+      "surface": "—",
+      "recentSnow": "—",
       "recentSnowInches": null,
       "note": "Projected Sat Dec 19",
       "reportUrl": "https://www.onthesnow.com/maine/skireport",
@@ -455,7 +472,8 @@
       "lon": -70.7123,
       "geocodeName": "Mount Abram",
       "driveMiles": 115.0,
-      "driveMinutes": 175
+      "driveMinutes": 175,
+      "trailMapUrl": "https://www.mtabram.com/winter/trail-map/"
     },
     {
       "id": "saskadena",
@@ -470,8 +488,8 @@
       "percentOpen": null,
       "base": "Not reported",
       "baseInches": null,
-      "surface": "â",
-      "recentSnow": "â",
+      "surface": "—",
+      "recentSnow": "—",
       "recentSnowInches": null,
       "note": "Anticipated Sat Dec 19",
       "reportUrl": "https://www.saskadenasix.com/",
@@ -479,7 +497,8 @@
       "lon": -72.54742,
       "geocodeName": "Saskadena Six",
       "driveMiles": 116.5,
-      "driveMinutes": 171
+      "driveMinutes": 171,
+      "trailMapUrl": "https://www.saskadenasix.com/the-mountain/mountain-info"
     },
     {
       "id": "camden",
@@ -494,8 +513,8 @@
       "percentOpen": null,
       "base": "Not reported",
       "baseInches": null,
-      "surface": "â",
-      "recentSnow": "â",
+      "surface": "—",
+      "recentSnow": "—",
       "recentSnowInches": null,
       "note": "Projected Sat Dec 19",
       "reportUrl": "https://www.onthesnow.com/maine/skireport",
@@ -503,7 +522,8 @@
       "lon": -69.14101,
       "geocodeName": "Camden Snow Bowl",
       "driveMiles": 133.4,
-      "driveMinutes": 202
+      "driveMinutes": 202,
+      "trailMapUrl": "https://camdensnowbowl.com/ski-trail-map/"
     },
     {
       "id": "whaleback",
@@ -518,8 +538,8 @@
       "percentOpen": null,
       "base": "Not reported",
       "baseInches": null,
-      "surface": "â",
-      "recentSnow": "â",
+      "surface": "—",
+      "recentSnow": "—",
       "recentSnowInches": null,
       "note": "Opening Sat Dec 26",
       "reportUrl": "https://www.whaleback.com/",
@@ -527,7 +547,8 @@
       "lon": -72.18209,
       "geocodeName": "Whaleback Mountain",
       "driveMiles": 90.6,
-      "driveMinutes": 128
+      "driveMinutes": 128,
+      "trailMapUrl": "https://www.whaleback.com/trail-map"
     },
     {
       "id": "blackme",
@@ -542,8 +563,8 @@
       "percentOpen": null,
       "base": "Not reported",
       "baseInches": null,
-      "surface": "â",
-      "recentSnow": "â",
+      "surface": "—",
+      "recentSnow": "—",
       "recentSnowInches": null,
       "note": "Projected Sat Dec 26",
       "reportUrl": "https://www.onthesnow.com/maine/skireport",
@@ -551,7 +572,8 @@
       "lon": -70.61341,
       "geocodeName": "Black Mountain Ski Lodge",
       "driveMiles": 128.9,
-      "driveMinutes": 189
+      "driveMinutes": 189,
+      "trailMapUrl": "https://skiblackmountain.org/maps"
     },
     {
       "id": "magic",
@@ -566,8 +588,8 @@
       "percentOpen": null,
       "base": "Not reported",
       "baseInches": null,
-      "surface": "â",
-      "recentSnow": "â",
+      "surface": "—",
+      "recentSnow": "—",
       "recentSnowInches": null,
       "note": "Opening day TBD (warm weather)",
       "reportUrl": "https://www.magicmtn.com/snow-report",
@@ -575,7 +597,8 @@
       "lon": -72.76401,
       "geocodeName": "Magic Mountain Ski Area",
       "driveMiles": 134.0,
-      "driveMinutes": 200
+      "driveMinutes": 200,
+      "trailMapUrl": "https://www.magicmtn.com/trail-map"
     }
   ]
 }

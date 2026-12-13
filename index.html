@@ -41,7 +41,7 @@
         New England Ski Report
       </h1>
       <p class="lede">Every alpine Indy Pass area in Maine, Vermont, and New Hampshire, compared from home in Madbury.</p>
-      <p class="updated"><time id="updated" datetime="">Loading snow reportâ¦</time></p>
+      <p class="updated"><time id="updated" datetime="">Loading snow report…</time></p>
     </div>
     <svg class="mountains" viewBox="0 0 1440 400" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
       <path class="mt-far" d="M0 262 L70 262 L130 200 L190 230 L280 128 L350 196 L460 96 L540 176 L650 72 L740 168 L850 118 L960 188 L1055 84 L1150 160 L1260 128 L1350 186 L1440 150 L1440 400 L0 400 Z"></path>
@@ -65,30 +65,49 @@
 
   <main id="main">
     <div class="wrap">
+      <section class="origin" id="origin-panel" aria-labelledby="origin-label">
+        <form id="origin-form" class="origin-form" novalidate>
+          <label id="origin-label" for="origin-input">Driving from:</label>
+          <input id="origin-input" name="origin" type="text" inputmode="text" autocomplete="postal-code" placeholder="address or ZIP" maxlength="120">
+          <button type="submit" class="origin-go" id="origin-go">Go</button>
+          <button type="button" class="origin-reset" id="origin-reset" hidden>Reset to Madbury</button>
+        </form>
+        <p class="origin-status" id="origin-status" role="status" aria-live="polite">Drive times from Madbury, NH</p>
+      </section>
+
+      <section class="terrain" id="terrain" aria-labelledby="terrain-heading">
+        <div class="terrain-head">
+          <h2 id="terrain-heading">Open terrain and drive time</h2>
+          <p class="section-lead" id="terrain-lead">Open mountains ranked by trails open, with the drive from Madbury.</p>
+        </div>
+        <ol class="terrain-list" id="terrain-list"></ol>
+      </section>
+
       <section class="metrics" id="metrics" aria-label="This week at a glance"></section>
 
       <section class="best" aria-labelledby="best-heading">
         <p class="kicker" id="best-kicker">Best mountain today</p>
         <div class="best-layout">
           <div>
-            <h2 id="best-heading">â¦</h2>
+            <h2 id="best-heading">…</h2>
             <p id="best-why"></p>
             <p id="best-outlook" aria-live="polite"></p>
             <div id="best-mini" class="mini-row"></div>
           </div>
           <dl id="best-stats" class="best-stats"></dl>
         </div>
+        <div id="best-links" class="row-links best-links"></div>
       </section>
 
       <section aria-labelledby="picks-heading">
         <h2 id="picks-heading">Top picks</h2>
-        <p class="section-lead">Three ways to choose, from this week's snow and the drive from Madbury.</p>
+        <p class="section-lead" id="picks-lead">Three ways to choose, from this week's snow and the drive from Madbury.</p>
         <div id="picks" class="picks"></div>
       </section>
 
       <section id="compare" aria-labelledby="compare-heading">
         <h2 id="compare-heading">Compare mountains</h2>
-        <p class="section-lead">Open areas are ranked first. Drive time is free-flow from Madbury, with no traffic.</p>
+        <p class="section-lead" id="compare-lead">Open areas are ranked first. Drive time is free-flow from Madbury, with no traffic.</p>
         <div class="filters">
           <fieldset class="seg">
             <legend class="sr">State</legend>
@@ -137,7 +156,7 @@
                 <th scope="col" aria-sort="none"><button type="button" data-sort="base">Base</button></th>
                 <th scope="col" aria-sort="none"><button type="button" data-sort="surface">Surface</button></th>
                 <th scope="col" aria-sort="none"><button type="button" data-sort="snow">Recent snow</button></th>
-                <th scope="col" aria-sort="none"><button type="button" data-sort="drive">Drive<span class="sr"> from Madbury</span></button></th>
+                <th scope="col" aria-sort="none"><button type="button" data-sort="drive">Drive<span class="sr"> from <span data-origin-short>Madbury</span></span></button></th>
               </tr>
             </thead>
             <tbody id="tbody"></tbody>
@@ -167,13 +186,13 @@
       <section class="notes" aria-labelledby="notes-heading">
         <h2 id="notes-heading">Notes</h2>
         <p>Snow figures are copied into <code>data/snow-report.json</code> and that file is the weekly update. This page does not scrape the resorts. Closed areas show a dash instead of a guessed count. Opening dates are plans and can slip.</p>
-        <p>Drive distance and time are road routes from Madbury, New Hampshire (43.1754 N, 70.9273 W) to each base, from OpenStreetMap via the public OSRM router. They are free-flow estimates, with no traffic, and they replace any older trip measured from Epping. Map data Â© OpenStreetMap contributors.</p>
+        <p>Drive distance and time are road routes from Madbury, New Hampshire (43.1754 N, 70.9273 W) to each base, from OpenStreetMap via the public OSRM router. They are free-flow estimates, with no traffic, and they replace any older trip measured from Epping. Map data © OpenStreetMap contributors.</p>
         <p>The list is the Indy Pass alpine areas in Maine, Vermont, and New Hampshire. Nordic-only centers are not included.</p>
       </section>
     </div>
   </main>
   <footer class="site-foot">
-    <div class="wrap">Indy Pass New England Ski Report Â· for a phone browser, no account</div>
+    <div class="wrap">Indy Pass New England Ski Report · for a phone browser, no account</div>
   </footer>
   <noscript>
     <p class="noscript">This report needs JavaScript for the comparison, the ranking, and the live forecast.</p>

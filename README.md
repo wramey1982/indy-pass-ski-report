@@ -11,11 +11,12 @@ Change:
 - `reportDate` (`YYYY-MM-DD`) and `asOf` (the "Last updated" line is built from these)
 - For each resort: `open`, `liftsOpen`, `liftsTotal`, `trailsOpen`, `trailsTotal`, `percentOpen`, `base`, `baseInches`, `surface`, `recentSnow`, `recentSnowInches`, `note`, `reportUrl`
 
-Use `null` when a closed area, or an open area, did not report a count or a depth. Keep the display strings exact, including inch marks and dashes. `baseInches` is the midpoint of a reported range (so `30â35"` is `32.5`) and is only used for ranking. `recentSnowInches` is the number in the recent-snow phrase.
+Use `null` when a closed area, or an open area, did not report a count or a depth. Keep the display strings exact, including inch marks and dashes. `baseInches` is the midpoint of a reported range (so `30–35"` is `32.5`) and is only used for ranking. `recentSnowInches` is the number in the recent-snow phrase.
 
 Leave these alone unless a base actually moves:
 
 - `id`, `name`, `town`, `state`
+- `trailMapUrl`
 - `lat`, `lon`, `geocodeName`
 - `driveMiles`, `driveMinutes`
 - `home` (Madbury, NH: 43.1754 N, 70.9273 W)
@@ -38,7 +39,15 @@ The browser asks `api.weather.gov` (points, then the forecast and the gridded fo
 
 ## Files
 
-- `index.html` â page
-- `styles.css` â layout, including phone cards and the desktop table
-- `app.js` â ranking, filters, and live weather
-- `data/snow-report.json` â the weekly snow file
+- `index.html` — page
+- `styles.css` — layout, including phone cards and the desktop table
+- `app.js` — ranking, filters, and live weather
+- `data/snow-report.json` — the weekly snow file
+
+## Hosting and weekly deploy
+
+The public site is GitHub Pages for wramey1982/indy-pass-ski-report and is served from the gh-pages branch. Push weekly data changes to both gh-pages (the live site) and main. Always push files as UTF-8 text; re-decoding UTF-8 as Latin-1 garbles characters such as dashes and middle dots.
+
+trailMapUrl holds each resort's official trail map link. Leave it alone during weekly updates. The Trail Map link is hidden when it is null.
+
+Visitors can type a starting address or ZIP in Driving from. The browser geocodes it (Nominatim, with Photon and Open-Meteo as fallbacks) and gets drive times to every resort with one OSRM table request. The default stays the stored Madbury figures, so driveMiles and driveMinutes in the JSON should remain Madbury values.
