@@ -1092,6 +1092,12 @@ function renderThemeButton() {
 
 function bind() {
   document.body.addEventListener("click", (event) => {
+    const go = event.target.closest("[data-goto-resort]");
+    if (go) {
+      event.preventDefault();
+      goToResort(go.dataset.gotoResort, true);
+      return;
+    }
     const expand = event.target.closest("[data-expand]");
     if (expand) {
       toggleCard(expand.dataset.expand);
@@ -1143,9 +1149,93 @@ function bind() {
     renderThemeButton();
   });
   window.addEventListener("hashchange", () => {
-    const id = location.hash.slice(1);
-    if (id && id !== state.selected) selectResort(id, false);
+    const found = resortIdFromHash();
+    if (!found) return;
+    if (found.deep) goToResort(found.id, false);
+    else if (found.id !== state.selected) selectResort(found.id, false);
   });
+}
+
+
+/* ---------- Jump from terrain rows / deep links to a resort ---------- */
+
+function headerOffset() {
+  const bar = document.querySelector(".appbar");
+  const h = bar && getComputedStyle(bar).display !== "none" ? bar.getBoundingClientRect().height : 0;
+  return h + 12;
+}
+
+function cardsVisible() {
+  const cards = $("cards");
+  return !!cards && getComputedStyle(cards).display !== "none";
+}
+
+function revealIfFiltered(id) {
+  if (filteredResorts().some((r) => r.id === id)) return;
+  state.state = "ALL";
+  state.openOnly = false;
+  state.maxMin = null;
+  const all = document.querySelector('input[name="state"][value="ALL"]');
+  if (all) all.checked = true;
+  if ($("open-only")) $("open-only").checked = false;
+  if ($("max-drive")) $("max-drive").value = "";
+  renderLists();
+}
+
+let flashTimer = null;
+function flashTarget(el) {
+  document.querySelectorAll(".is-flash").forEach((x) => x.classList.remove("is-flash"));
+  void el.offsetWidth;
+  el.classList.add("is-flash");
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => el.classList.remove("is-flash"), 2200);
+}
+
+function scrollToTarget(el) {
+  const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const top = el.getBoundingClientRect().top + window.scrollY - headerOffset();
+  window.scrollTo({ top: Math.max(0, top), behavior: reduce ? "auto" : "smooth" });
+}
+
+function goToResort(id, updateHash) {
+  if (!state.resorts.some((r) => r.id === id)) return false;
+  revealIfFiltered(id);
+  let target;
+  if (cardsVisible()) {
+    if (!state.expanded.has(id)) {
+      state.expanded.add(id);
+      const card = document.querySelector(`.rcard[data-resort-row="${CSS.escape(id)}"]`);
+      if (card) {
+        card.classList.add("is-expanded");
+        const b = card.querySelector(".rcard-summary");
+        if (b) b.setAttribute("aria-expanded", "true");
+        syncExpandAll();
+      }
+    }
+    target = document.querySelector(`.rcard[data-resort-row="${CSS.escape(id)}"]`);
+  } else {
+    selectResort(id, false);
+    target = document.querySelector(`tr[data-resort-row="${CSS.escape(id)}"]`);
+  }
+  if (!target) return false;
+  if (updateHash !== false) {
+    const want = `#resort-${id}`;
+    if (location.hash !== want) history.replaceState(null, "", want);
+  }
+  requestAnimationFrame(() => {
+    scrollToTarget(target);
+    flashTarget(target);
+    const focusEl = target.matches(".rcard") ? target.querySelector(".rcard-summary") : target.querySelector(".name-btn");
+    if (focusEl) focusEl.focus({ preventScroll: true });
+  });
+  return true;
+}
+
+function resortIdFromHash() {
+  const raw = decodeURIComponent(location.hash.slice(1));
+  if (!raw) return null;
+  const id = raw.startsWith("resort-") ? raw.slice(7) : raw;
+  return state.resorts.some((r) => r.id === id) ? { id, deep: raw.startsWith("resort-") } : null;
 }
 
 /* ---------- Featured: open terrain and drive time ---------- */
@@ -1167,10 +1257,13 @@ function renderTerrain() {
     const total = r.trailsTotal || 0;
     const pct = total ? Math.max(0, Math.min(100, Math.round(((r.trailsOpen || 0) / total) * 100))) : 0;
     return `<li class="terrain-row${i === 0 ? " is-top" : ""}${i >= TERRAIN_PREVIEW ? " is-extra" : ""}"${i >= TERRAIN_PREVIEW && !state.terrainAll ? " hidden" : ""}>
-      <div class="terrain-name"><button type="button" class="name-btn" data-select="${esc(r.id)}" data-scroll="1">${esc(r.name)}</button> <span class="terrain-state">(${esc(r.state)})</span></div>
+      <a class="terrain-link" href="#resort-${esc(r.id)}" data-goto-resort="${esc(r.id)}" aria-label="View ${esc(r.name)} details">
+      <span class="terrain-name">${esc(r.name)} <span class="terrain-state">(${esc(r.state)})</span></span>
       <div class="terrain-bar" role="img" aria-label="${esc(r.trailsOpen)} of ${esc(total)} trails open"><span style="width:${pct}%"></span></div>
       <div class="terrain-count">${esc(r.trailsOpen)} of ${esc(total)} trails</div>
       <div class="terrain-drive">${esc(formatMi(r.driveMiles))} mi · ${esc(shortDur(r.driveMinutes))}</div>
+      <span class="terrain-go" aria-hidden="true"><span class="terrain-go-text">View</span><svg viewBox="0 0 20 20"><path d="M8 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      </a>
     </li>`;
   }).join("");
   const toggle = $("terrain-toggle");
@@ -1466,7 +1559,8 @@ async function init() {
   state.origin = homeOrigin();
   state.resorts = rankResorts(data);
   const hash = location.hash.slice(1);
-  const hashed = state.resorts.find((resort) => resort.id === hash);
+  const hashInfo = hash.startsWith("resort-") ? { id: hash.slice(7), deep: true } : { id: hash, deep: false };
+  const hashed = state.resorts.find((resort) => resort.id === hashInfo.id);
   const best = state.resorts.find((resort) => resort.open) || state.resorts[0];
   state.selected = hashed ? hashed.id : best.id;
   const label = `Last updated ${formatReportDate(data.reportDate)}${data.asOf ? ` · conditions as of ${data.asOf}` : ""}`;
@@ -1477,6 +1571,7 @@ async function init() {
   bindOrigin();
   renderAll();
   loadWeather(false);
+  if (hashed && hashInfo.deep) setTimeout(() => goToResort(hashed.id, false), 60);
   const saved = loadSavedOrigin();
   if (saved) {
     $("origin-input").value = saved.query;
