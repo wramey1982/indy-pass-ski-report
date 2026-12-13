@@ -283,9 +283,8 @@ h2 { font-size: clamp(1.7rem, 3vw, 2.15rem); }
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
-  margin-top: -28px;
+  margin-top: 18px;
   position: relative;
-  z-index: 2;
 }
 .metric {
   background: var(--surface);
@@ -749,4 +748,81 @@ code {
   .terrain-bar { height: 12px; }
   .origin { padding: 14px; }
   .origin-form label { flex: 1 0 100%; }
+}
+
+/* Terrain: show-all toggle */
+.terrain-toggle {
+  display: block;
+  margin: 18px auto 0;
+  min-height: 44px;
+  padding: 8px 20px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--chip);
+  color: var(--link);
+  font-weight: 700;
+}
+.terrain-toggle[hidden] { display: none; }
+.terrain-row[hidden] { display: none; }
+
+/* Phone cards: compact summary + expandable details */
+.cards-toolbar { display: none; justify-content: flex-end; margin: 12px 0 0; }
+.expand-all {
+  min-height: 44px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--link);
+  font-weight: 700;
+}
+.rcard { padding: 0; overflow: hidden; }
+.rcard:hover { transform: none; }
+.rcard-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "top chev"
+    "name chev"
+    "meta chev";
+  gap: 4px 12px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.rcard-sum-top { grid-area: top; display: flex; align-items: center; gap: 8px; }
+.rcard-sum-top .rankpill { margin-left: 0; }
+.rcard-sum-name {
+  grid-area: name;
+  font-family: Fraunces, Georgia, serif;
+  font-size: 1.3rem;
+  font-weight: 560;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.rcard-sum-state { font-family: "Source Sans 3", "Segoe UI", sans-serif; font-size: 0.9rem; font-weight: 600; color: var(--muted); }
+.rcard-sum-meta { grid-area: meta; display: flex; flex-wrap: wrap; gap: 2px 14px; color: var(--muted); font-size: 0.95rem; }
+.rcard-sum-key.is-note { color: var(--copper-text); font-weight: 600; }
+.rcard-sum-drive { font-weight: 700; color: var(--ink); white-space: nowrap; }
+.rcard-summary .chev { grid-area: chev; align-self: center; width: 22px; height: 22px; color: var(--muted); transition: transform 0.25s ease; }
+.rcard.is-expanded .rcard-summary .chev { transform: rotate(180deg); }
+.rcard-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.3s ease;
+}
+.rcard.is-expanded .rcard-panel { grid-template-rows: 1fr; }
+.rcard-panel-inner { overflow: hidden; min-height: 0; padding: 0 16px; }
+.rcard.is-expanded .rcard-panel-inner { padding-bottom: 16px; border-top: 1px solid var(--line); }
+.rcard-loc { margin: 12px 0 0; }
+.rcard-panel-inner dl { margin-top: 12px; }
+@media (max-width: 899px) {
+  .cards-toolbar { display: flex; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rcard-panel, .rcard-summary .chev { transition: none; }
 }
