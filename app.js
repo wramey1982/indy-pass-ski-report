@@ -1193,6 +1193,18 @@ function flashTarget(el) {
 
 function scrollToTarget(el) {
   const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const wrap = el.closest(".table-wrap");
+  if (wrap && wrap.scrollHeight > wrap.clientHeight + 2 && getComputedStyle(wrap).display !== "none") {
+    // The desktop table scrolls inside its own box: bring the box under the header,
+    // then scroll the row to the top of the box, below the sticky table header.
+    const wrapTop = wrap.getBoundingClientRect().top + window.scrollY - headerOffset();
+    window.scrollTo({ top: Math.max(0, wrapTop), behavior: reduce ? "auto" : "smooth" });
+    const thead = wrap.querySelector("thead");
+    const headH = thead ? thead.getBoundingClientRect().height : 0;
+    const rowTop = wrap.scrollTop + el.getBoundingClientRect().top - wrap.getBoundingClientRect().top - headH - 4;
+    wrap.scrollTo({ top: Math.max(0, rowTop), behavior: reduce ? "auto" : "smooth" });
+    return;
+  }
   const top = el.getBoundingClientRect().top + window.scrollY - headerOffset();
   window.scrollTo({ top: Math.max(0, top), behavior: reduce ? "auto" : "smooth" });
 }
