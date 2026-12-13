@@ -5,7 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Indy Pass New England Ski Report</title>
   <meta name="description" content="Compare every Indy Pass alpine ski area in Maine, Vermont, and New Hampshire. Snow conditions, drive time from Madbury, and a 7-day forecast. No account.">
-  <meta name="theme-color" content="#0c2a38">
+  <meta name="theme-color" content="#e6eef3" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0c141c" media="(prefers-color-scheme: dark)">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Indy NE Ski">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230c2a38'/%3E%3Cpath d='M2 24 L10 12 L14 18 L20 8 L30 24 Z' fill='%23d7eef6'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -27,12 +35,20 @@
       </svg>
       <span>Indy Pass NE</span>
     </a>
+    <span class="fresh" id="fresh" role="status"></span>
     <p class="bar-updated" id="bar-updated"></p>
     <div class="bar-actions">
-      <button type="button" id="refresh" class="bar-btn" aria-label="Refresh weather">Refresh</button>
-      <button type="button" id="theme" class="bar-btn">Dark mode</button>
+      <button type="button" id="refresh" class="bar-btn" aria-label="Refresh weather"><svg class="btn-ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 1 1-1.9-4.4M16 3.5V6.8h-3.3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="btn-label">Refresh</span></button>
+      <button type="button" id="theme" class="bar-btn"><svg class="btn-ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M10 3.8a6.2 6.2 0 0 1 0 12.4z" fill="currentColor"/></svg><span class="btn-label">Dark mode</span></button>
     </div>
   </header>
+  <nav class="jump" id="jump" aria-label="Jump to a section">
+    <a href="#weekend" data-jump="weekend">Weekend</a>
+    <a href="#terrain" data-jump="terrain">Terrain</a>
+    <a href="#picks-section" data-jump="picks">Picks</a>
+    <a href="#compare" data-jump="compare">Compare</a>
+    <a href="#weather" data-jump="weather">Forecast</a>
+  </nav>
 
   <header class="hero" id="top">
     <div class="hero-copy">
@@ -75,6 +91,18 @@
         <p class="origin-status" id="origin-status" role="status" aria-live="polite">Drive times from Madbury, NH</p>
       </section>
 
+      <section class="weekend" id="weekend" aria-labelledby="weekend-heading">
+        <div class="weekend-head">
+          <h2 id="weekend-heading">This weekend</h2>
+          <p class="section-lead" id="weekend-lead">Open mountains ranked by the Saturday and Sunday forecast.</p>
+        </div>
+        <p class="wk-best" id="weekend-best">Loading weekend forecasts…</p>
+        <ol class="wk-list" id="weekend-list"></ol>
+        <button type="button" class="terrain-toggle" id="weekend-toggle" aria-expanded="false" aria-controls="weekend-list" hidden>Show all</button>
+        <div class="wk-soon" id="weekend-soon" hidden></div>
+        <details class="wk-note"><summary>How the weekend is ranked</summary><p>Cold, dry days with light wind rank best. Rain, warmth and wind pull a mountain down. Sunday comes from Open-Meteo until the Weather Service posts it.</p></details>
+      </section>
+
       <section class="terrain" id="terrain" aria-labelledby="terrain-heading">
         <div class="terrain-head">
           <h2 id="terrain-heading">Open terrain and drive time</h2>
@@ -86,13 +114,17 @@
 
       <section class="metrics" id="metrics" aria-label="This week at a glance"></section>
 
-      <section class="best" aria-labelledby="best-heading">
+      <section class="best" id="best" aria-labelledby="best-heading">
         <p class="kicker" id="best-kicker">Best mountain today</p>
         <div class="best-layout">
           <div>
             <h2 id="best-heading">…</h2>
-            <p id="best-why"></p>
-            <p id="best-outlook" aria-live="polite"></p>
+            <p id="best-short" class="best-short"></p>
+            <div id="best-full" class="best-full">
+              <p id="best-why"></p>
+              <p id="best-outlook" aria-live="polite"></p>
+            </div>
+            <button type="button" id="best-more" class="best-more" aria-expanded="false" aria-controls="best-full">Read more</button>
             <div id="best-mini" class="mini-row"></div>
           </div>
           <dl id="best-stats" class="best-stats"></dl>
@@ -100,7 +132,7 @@
         <div id="best-links" class="row-links best-links"></div>
       </section>
 
-      <section aria-labelledby="picks-heading">
+      <section id="picks-section" aria-labelledby="picks-heading">
         <h2 id="picks-heading">Top picks</h2>
         <p class="section-lead" id="picks-lead">Three ways to choose, from this week's snow and the drive from Madbury.</p>
         <div id="picks" class="picks"></div>
@@ -109,7 +141,7 @@
       <section id="compare" aria-labelledby="compare-heading">
         <h2 id="compare-heading">Compare mountains</h2>
         <p class="section-lead" id="compare-lead">Open areas are ranked first. Drive time is free-flow from Madbury, with no traffic.</p>
-        <div class="filters">
+        <div class="filters-pin" id="filters-pin" role="group" aria-label="Filter mountains">
           <fieldset class="seg">
             <legend class="sr">State</legend>
             <label class="pill"><input type="radio" name="state" value="ALL" checked><span>All</span></label>
@@ -118,15 +150,18 @@
             <label class="pill"><input type="radio" name="state" value="ME"><span>ME</span></label>
           </fieldset>
           <label class="pill check"><input type="checkbox" id="open-only"><span>Open only</span></label>
-          <label class="field">Max drive
+          <label class="pill check pill-fav"><input type="checkbox" id="fav-only"><span><svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.3l2.7 5.5 6 .9-4.4 4.2 1 6L12 17.1l-5.3 2.8 1-6-4.4-4.2 6-.9z"/></svg> <span class="lbl-long">My mountains</span><span class="lbl-short" aria-hidden="true">Mine</span> <span class="fav-count" id="fav-count"></span></span></label>
+          <label class="field field-drive"><span class="sr">Max drive</span>
             <select id="max-drive">
-              <option value="">Any</option>
+              <option value="">Any drive time</option>
               <option value="60">Under 1 hour</option>
               <option value="120">Under 2 hours</option>
               <option value="180">Under 3 hours</option>
               <option value="240">Under 4 hours</option>
             </select>
           </label>
+        </div>
+        <div class="filters-sort">
           <label class="field">Sort
             <select id="sort-key">
               <option value="rank">Recommended rank</option>
@@ -198,6 +233,8 @@
   <footer class="site-foot">
     <div class="wrap">Indy Pass New England Ski Report · for a phone browser, no account</div>
   </footer>
+  <button type="button" id="back-top" class="back-top" aria-label="Back to top" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 12.5l5-5 5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <noscript>
     <p class="noscript">This report needs JavaScript for the comparison, the ranking, and the live forecast.</p>
   </noscript>
