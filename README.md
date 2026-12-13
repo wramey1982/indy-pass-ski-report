@@ -42,3 +42,4 @@ The browser asks `api.weather.gov` (points, then the forecast and the gridded fo
 - `styles.css` â layout, including phone cards and the desktop table
 - `app.js` â ranking, filters, and live weather
 - `data/snow-report.json` â the weekly snow file
+
