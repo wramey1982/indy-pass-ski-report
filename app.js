@@ -4,7 +4,6 @@ const CACHE_KEY = "indy-ne-wx-v1";
 const THEME_KEY = "indy-ne-theme";
 const CACHE_MS = 45 * 60 * 1000;
 const HIGH_FIRST = new Set(["trails", "lifts", "base", "snow"]);
-const STATE_NAME = { NH: "New Hampshire", VT: "Vermont", ME: "Maine" };
 const MONTHS = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
 
 const state = {
@@ -124,22 +123,6 @@ function proseMiles(miles) {
 
 function formatMi(miles) {
   return (Math.round(miles * 10) / 10).toFixed(1);
-}
-
-function placeName(resort) {
-  const stateName = STATE_NAME[resort.state] || resort.state;
-  const townInName = resort.town && resort.name.toLowerCase().includes(resort.town.toLowerCase());
-  const stateInName = resort.name.toLowerCase().includes(stateName.toLowerCase());
-  if (!townInName && resort.town) {
-    return stateInName ? `${resort.name} in ${resort.town}` : `${resort.name} in ${resort.town}, ${stateName}`;
-  }
-  return stateInName ? resort.name : `${resort.name}, ${stateName}`;
-}
-
-function joinNames(names) {
-  if (names.length <= 1) return names[0] || "";
-  if (names.length === 2) return `${names[0]} and ${names[1]}`;
-  return `${names.slice(0, -1).join(", ")}, and ${names[names.length - 1]}`;
 }
 
 function openingKey(note, reportDate) {
@@ -269,41 +252,6 @@ function badge(resort) {
   return '<span class="badge badge-closed">Closed</span>' + soon;
 }
 
-function bestParagraph(resorts) {
-  const open = resorts.filter((resort) => resort.open);
-  if (!open.length) {
-    const next = resorts.find((resort) => !resort.open);
-    const label = next ? openingLabel(next) : "Closed";
-    const plan = label === "Closed" ? "opening day not set" : label.charAt(0).toLowerCase() + label.slice(1);
-    return `None of the ${resorts.length} mountains are spinning lifts in this report. The soonest plan on the list is ${next ? placeName(next) : "unlisted"}: ${plan}.`;
-  }
-  const best = open[0];
-  const closest = open.slice().sort((a, b) => a.driveMinutes - b.driveMinutes)[0];
-  const snowiest = open.slice().sort((a, b) => (b.recentSnowInches ?? -1) - (a.recentSnowInches ?? -1))[0];
-  const surface = !best.surface || best.surface === "—" || best.surface === "Not reported"
-    ? "The surface was not reported."
-    : `The surface is ${best.surface.toLowerCase()}.`;
-  const sentences = [
-    `${placeName(best)} is the best mountain today: ${best.trailsOpen} of ${best.trailsTotal} trails and ${best.liftsOpen} of ${best.liftsTotal} lifts are open (${best.percentOpen}%), with ${article(best.base)} base. ${surface} It is ${proseMiles(best.driveMiles)} and about ${proseDuration(best.driveMinutes)} from ${originShort()}.`,
-  ];
-  if (closest.id !== best.id) {
-    const underTwo = open.filter((resort) => resort.driveMinutes < 120);
-    const only = underTwo.length === 1 && underTwo[0].id === closest.id
-      ? " That is the only open mountain under two hours."
-      : "";
-    const trailWord = closest.trailsOpen === 1 ? "trail" : "trails";
-    sentences.push(`${placeName(closest)} is the short day: ${proseMiles(closest.driveMiles)}, about ${proseDuration(closest.driveMinutes)}, with ${closest.trailsOpen} ${trailWord} and ${closest.liftsOpen} of ${closest.liftsTotal} lifts.${only}`);
-  }
-  const third = open.find((resort) => resort.id !== best.id && resort.id !== closest.id);
-  if (third) {
-    sentences.push(`${placeName(third)} is next in the ranking, with ${third.trailsOpen} trails open and ${article(third.base)} base, about ${proseDuration(third.driveMinutes)} away.`);
-  }
-  if (snowiest.id !== best.id && (snowiest.recentSnowInches ?? 0) > 0) {
-    sentences.push(`${placeName(snowiest)} has the most recent snow, ${snowiest.recentSnow}, if the ${proseDuration(snowiest.driveMinutes)} drive sounds right.`);
-  }
-  return sentences.join(" ");
-}
-
 function pickReason(role, resort, open) {
   if (role === "Best overall") {
     return `Most trails open (${resort.trailsOpen} of ${resort.trailsTotal}) on a ${resort.base} base, ${proseMiles(resort.driveMiles)} from ${originShort()}.`;
@@ -366,29 +314,6 @@ function renderMetrics() {
     if (t.action) return '<button type="button" class="metric metric-link" data-action="' + t.action + '" aria-label="' + aria + '">' + inner + "</button>";
     return '<a class="metric metric-link" href="#resort-' + esc(t.id) + '" data-goto-resort="' + esc(t.id) + '" aria-label="' + aria + '">' + inner + "</a>";
   }).join("");
-}
-
-function renderBest() {
-  const open = state.resorts.filter((resort) => resort.open);
-  const best = open[0] || state.resorts[0];
-  $("best-kicker").textContent = open.length ? "Best mountain today" : "No lifts spinning";
-  $("best-heading").textContent = best ? best.name : "No mountains";
-  $("best-why").textContent = bestParagraph(state.resorts);
-  if (!best) {
-    $("best-stats").innerHTML = "";
-    return;
-  }
-  const stats = [
-    ["Trails", trailsText(best)],
-    ["Lifts", liftsText(best)],
-    ["Base", best.base || "—"],
-    ["Surface", best.surface || "—"],
-    ["Recent snow", best.recentSnow || "—"],
-    [`From ${originShort()}`, `${formatMi(best.driveMiles)} mi · ${shortDur(best.driveMinutes)}`],
-  ];
-  $("best-stats").innerHTML = stats.map(([label, value]) =>
-    `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`
-  ).join("");
 }
 
 function renderPicks() {
@@ -729,7 +654,7 @@ function daysFromForecast(periods) {
   (periods || []).forEach((period) => {
     const date = nyDate(new Date(period.startTime));
     if (!byDate.has(date)) {
-      byDate.set(date, { date, highs: [], lows: [], winds: [], pops: [], summaries: [] });
+      byDate.set(date, { date, highs: [], lows: [], winds: [], pops: [], summaries: [], nightWinds: [], nightSummaries: [] });
     }
     const bucket = byDate.get(date);
     if (period.isDaytime) {
@@ -739,6 +664,10 @@ function daysFromForecast(periods) {
     } else if (period.temperature != null) {
       bucket.lows.push(period.temperature);
     }
+    if (!period.isDaytime) {
+      if (period.windSpeed) bucket.nightWinds.push(period.windSpeed);
+      if (period.shortForecast) bucket.nightSummaries.push(period.shortForecast);
+    }
     const pop = period.probabilityOfPrecipitation && period.probabilityOfPrecipitation.value;
     if (pop != null) bucket.pops.push(pop);
   });
@@ -746,15 +675,15 @@ function daysFromForecast(periods) {
     date: bucket.date,
     high: bucket.highs.length ? Math.round(Math.max(...bucket.highs)) : null,
     low: bucket.lows.length ? Math.round(Math.min(...bucket.lows)) : null,
-    wind: bucket.winds[0] || "",
+    wind: bucket.winds[0] || bucket.nightWinds[0] || "",
     windMph: null,
     gustMph: null,
     precipChance: bucket.pops.length ? Math.round(Math.max(...bucket.pops)) : null,
     precipInches: null,
     snowInches: null,
     visibilityMiles: null,
-    summary: bucket.summaries[0] || "",
-    kind: kindFromText(bucket.summaries[0] || ""),
+    summary: bucket.summaries[0] || bucket.nightSummaries[0] || "",
+    kind: kindFromText(bucket.summaries[0] || bucket.nightSummaries[0] || ""),
   }));
 }
 
@@ -962,67 +891,6 @@ function renderWeather() {
   }).join("");
 }
 
-function precipWord(day) {
-  if (day.kind === "snow") return "snow";
-  if (day.kind === "mix") return "a wintry mix";
-  if (day.kind === "rain" || day.kind === "storm") return "rain";
-  if ((day.snowInches ?? 0) >= 0.1) return "snow";
-  if ((day.high ?? 0) >= 35 && ((day.precipInches ?? 0) >= 0.05 || (day.precipChance ?? 0) >= 45)) return "rain";
-  return "precipitation";
-}
-
-function outlookText(days, resort) {
-  const upcoming = days.slice(0, 3);
-  const wet = upcoming.filter((day) => (day.precipChance ?? 0) >= 45 || (day.precipInches ?? 0) >= 0.1);
-  if (!wet.length) {
-    const highs = days.map((day) => day.high).filter((n) => n != null);
-    if (!highs.length) return `A 7-day forecast is in for ${resort.name}.`;
-    return `The week ahead at ${resort.name} looks mostly dry, with daytime highs from ${Math.min(...highs)}° to ${Math.max(...highs)}°.`;
-  }
-  const bits = wet.slice(0, 2).map((day) => {
-    const amount = day.precipInches != null && day.precipInches >= 0.05 ? `, about ${day.precipInches.toFixed(2)} inches` : "";
-    const temp = day.high == null ? "" : ` ${day.high}°,`;
-    const chance = day.precipChance == null ? precipWord(day) : `${article(Math.round(day.precipChance) + "%")} chance of ${precipWord(day)}`;
-    return `${weekdayLong(day.date)}${temp} ${chance}${amount}`;
-  });
-  let text = `Weather to plan around at ${resort.name}: ${bits.join("; ")}.`;
-  const thin = state.resorts
-    .filter((item) => item.open && item.baseInches != null && item.baseInches < 15)
-    .sort((a, b) => a.baseInches - b.baseInches)
-    .map((item) => item.name);
-  if (thin.length) text += ` The thinnest bases — ${joinNames(thin)} — are the most exposed.`;
-  const later = days.slice(wet.length ? 2 : 3);
-  const laterDry = later.length && later.every((day) => (day.precipChance ?? 0) < 30 && (day.precipInches ?? 0) < 0.05);
-  if (laterDry) {
-    const highs = later.map((day) => day.high).filter((n) => n != null);
-    if (highs.length) text += ` After that it looks drier, with highs ${Math.min(...highs)}–${Math.max(...highs)}°.`;
-  }
-  return text;
-}
-
-function renderOutlook() {
-  const best = state.resorts.find((resort) => resort.open) || null;
-  const el = $("best-outlook");
-  const mini = $("best-mini");
-  if (!best) {
-    el.textContent = "";
-    mini.innerHTML = "";
-    return;
-  }
-  const rec = state.wx[best.id];
-  if (!rec || !rec.days || !rec.days.length) {
-    el.textContent = state.wxLoading ? "Loading the 7-day forecast…" : "";
-    mini.innerHTML = "";
-    return;
-  }
-  el.textContent = outlookText(rec.days, best);
-  mini.innerHTML = rec.days.map((day) => {
-    const labels = dayLabels(day.date);
-    const high = day.high == null ? (day.low == null ? "—" : `${day.low}°`) : `${day.high}°`;
-    return `<div class="mini">${icon(day.kind)}<div>${esc(labels.wd)}</div><strong>${esc(high)}</strong></div>`;
-  }).join("");
-}
-
 function setRefreshBusy(busy) {
   ["refresh", "refresh-2"].forEach((id) => {
     const button = $(id);
@@ -1062,7 +930,6 @@ async function loadWeather(force) {
   if (!missing.length) {
     renderWeather();
       onWxUpdate(null);
-    ensureExt(nordicWxList(state.resorts));
     return;
   }
   state.wxLoading = true;
@@ -1096,7 +963,6 @@ async function loadWeather(force) {
   setRefreshBusy(false);
   renderWeather();
   onWxUpdate(null);
-  ensureExt(nordicWxList(state.resorts));
 }
 
 function currentTheme() {
@@ -1180,7 +1046,6 @@ function bind() {
     else if (found.id !== state.selected) selectResort(found.id, false);
   });
 }
-
 
 /* ---------- Jump from terrain rows / deep links to a resort ---------- */
 
@@ -1350,13 +1215,6 @@ function setTerrainAll(all) {
   toggle.setAttribute("aria-expanded", all ? "true" : "false");
   toggle.textContent = all ? "Show fewer" : `Show all ${total} mountains`;
   document.getElementById("terrain-list").classList.toggle("is-expanded", all);
-}
-
-function renderBestLinks() {
-  const host = $("best-links");
-  if (!host) return;
-  const best = state.resorts.find((r) => r.open) || state.resorts[0];
-  host.innerHTML = best ? trailMapLink(best) : "";
 }
 
 function renderOriginLabels() {
@@ -1628,7 +1486,6 @@ async function init() {
   bindNordic();
   setupFreshness(data);
   renderAll();
-  ensureExt(state.resorts.filter((r) => r.open));
   loadWeather(false);
   if (hashed && hashInfo.deep) setTimeout(() => goToResort(hashed.id, false), 60);
   const hashedNordic = !hashed && state.nordic.find((r) => r.id === hashInfo.id);
@@ -1640,13 +1497,11 @@ async function init() {
   }
 }
 
-
 /* ======================================================================
    Enhancements: weekend outlook, jump menu, favorites, share, freshness
    ====================================================================== */
 
 const FAV_KEY = "indy-ne-fav-v1";
-const WEEKEND_PREVIEW = 3;
 const STAR_SVG = '<svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.3l2.7 5.5 6 .9-4.4 4.2 1 6L12 17.1l-5.3 2.8 1-6-4.4-4.2 6-.9z"/></svg>';
 const SHARE_SVG = '<svg class="share-ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 12.5V3.2M6.6 6.4L10 3l3.4 3.4M4.5 10.5v5.2c0 .6.5 1 1 1h9c.6 0 1-.4 1-1v-5.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const JUMP_IDS = { terrain: "terrain", picks: "picks-section", compare: "compare", nordic: "nordic", weather: "weather" };
@@ -1722,21 +1577,7 @@ function daysFor(id) {
   const rec = state.wx[id];
   const base = rec && rec.days ? rec.days.slice() : [];
   if (!base.length) return base;
-  const last = base[base.length - 1].date;
-  const wk = weekendDates();
-  const ext = state.wxExt[id] || {};
-  Object.keys(ext).sort().forEach(function (date) {
-    if (date > last && date <= wk.sun) base.push(ext[date]);
-  });
-  return base;
-}
-
-function dayFor(id, date) {
-  const rec = state.wx[id];
-  const found = rec && rec.days ? rec.days.find(function (d) { return d.date === date && d.high != null; }) : null;
-  if (found) return found;
-  const ext = state.wxExt[id];
-  return ext && ext[date] ? ext[date] : null;
+  return base.slice(0, 7);
 }
 
 function extNote(id) {
@@ -1745,64 +1586,6 @@ function extNote(id) {
   const used = daysFor(id).filter(function (d) { return d.ext; });
   if (!used.length) return "";
   return " \u00b7 " + used.map(function (d) { return dayLabels(d.date).wd + " " + dayLabels(d.date).md; }).join(", ") + " from Open-Meteo";
-}
-
-function meteoDay(daily, i, visUnit, date) {
-  const code = daily.weather_code ? daily.weather_code[i] : null;
-  const at = function (key) { return daily[key] && daily[key][i] != null ? daily[key][i] : null; };
-  return {
-    date: date,
-    high: at("temperature_2m_max") == null ? null : Math.round(at("temperature_2m_max")),
-    low: at("temperature_2m_min") == null ? null : Math.round(at("temperature_2m_min")),
-    wind: at("wind_speed_10m_max") == null ? "" : Math.round(at("wind_speed_10m_max")) + " mph",
-    windMph: at("wind_speed_10m_max"),
-    gustMph: at("wind_gusts_10m_max"),
-    precipChance: at("precipitation_probability_max") == null ? null : Math.round(at("precipitation_probability_max")),
-    precipInches: at("precipitation_sum"),
-    snowInches: at("snowfall_sum"),
-    visibilityMiles: toMiles(at("visibility_mean"), visUnit),
-    summary: WMO_TEXT[code] || "Forecast",
-    kind: kindFromCode(code),
-    ext: true,
-  };
-}
-
-async function ensureExt(list) {
-  const wk = weekendDates();
-  const need = list.filter(function (r) {
-    const e = state.wxExt[r.id];
-    return !(e && e[wk.sat] && e[wk.sun]) && !state.extPending.has(r.id);
-  });
-  if (!need.length) return;
-  need.forEach(function (r) { state.extPending.add(r.id); });
-  const params = new URLSearchParams({
-    latitude: need.map(function (r) { return r.lat; }).join(","),
-    longitude: need.map(function (r) { return r.lon; }).join(","),
-    daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max,visibility_mean",
-    temperature_unit: "fahrenheit",
-    wind_speed_unit: "mph",
-    precipitation_unit: "inch",
-    timezone: "America/New_York",
-    start_date: wk.sat,
-    end_date: wk.sun,
-  });
-  try {
-    const data = await fetchJson("https://api.open-meteo.com/v1/forecast?" + params.toString(), { Accept: "application/json" });
-    const arr = Array.isArray(data) ? data : [data];
-    arr.forEach(function (loc, i) {
-      const r = need[i];
-      if (!r || !loc || !loc.daily) return;
-      const unit = loc.daily_units && loc.daily_units.visibility_mean;
-      const out = {};
-      (loc.daily.time || []).forEach(function (date, j) { out[date] = meteoDay(loc.daily, j, unit, date); });
-      state.wxExt[r.id] = out;
-    });
-  } catch (err) {
-    // The weekend card falls back to whatever the National Weather Service returned.
-  } finally {
-    need.forEach(function (r) { state.extPending.delete(r.id); });
-  }
-  onWxUpdate(null);
 }
 
 let wkTimer = null;
@@ -1821,7 +1604,6 @@ function ensureResortWeather(id) {
   if (!r) return;
   const rec = state.wx[id];
   if (rec && rec.days && rec.days.length) {
-    ensureExt([r]);
     return;
   }
   if (state.wxInflight.has(id)) return;
@@ -1836,12 +1618,9 @@ function ensureResortWeather(id) {
     })
     .then(function () {
       state.wxInflight.delete(id);
-      ensureExt([r]);
       onWxUpdate(id);
     });
 }
-
-
 
 function soonList() {
   if (!state.data) return [];
@@ -1860,7 +1639,6 @@ function soonList() {
   out.sort(function (a, b) { return a.iso < b.iso ? -1 : a.iso > b.iso ? 1 : a.r.rank - b.r.rank; });
   return out;
 }
-
 
 /* ---------- Mini forecast inside expanded cards ---------- */
 
@@ -2083,34 +1861,6 @@ function setupFreshness(data) {
 
 /* ---------- Best mountain summary ---------- */
 
-function syncBestMore() {
-  const sec = $("best");
-  const btn = $("best-more");
-  if (sec) sec.classList.toggle("is-more", state.bestMore);
-  if (btn) {
-    btn.setAttribute("aria-expanded", state.bestMore ? "true" : "false");
-    btn.textContent = state.bestMore ? "Show less" : "Read more";
-  }
-}
-
-function renderBestShort() {
-  const el = $("best-short");
-  if (!el) return;
-  const best = state.resorts.find(function (r) { return r.open; });
-  if (!best) {
-    el.textContent = "";
-    return;
-  }
-  const bits = [];
-  if (best.trailsOpen != null) {
-    bits.push(best.trailsOpen + " of " + best.trailsTotal + " trails" + (best.liftsOpen != null ? " and " + best.liftsOpen + " of " + best.liftsTotal + " lifts" : "") + " open" + (best.percentOpen != null ? " (" + best.percentOpen + "%)" : ""));
-  }
-  if (best.base) bits.push(best.base + " base");
-  if (best.surface && best.surface !== "\u2014") bits.push(String(best.surface).toLowerCase());
-  el.textContent = bits.join(", ") + ". " + formatMi(best.driveMiles) + " mi \u00b7 " + shortDur(best.driveMinutes) + " from " + originShort() + ".";
-  syncBestMore();
-}
-
 /* ---------- Jump menu, back to top, sticky measurements ---------- */
 
 function updateStickyVars() {
@@ -2228,12 +1978,10 @@ function bindEnhancements() {
   onScroll();
 }
 
-
 /* ======================================================================
    Cross-country / Nordic centers (kept apart from the alpine ranking)
    ====================================================================== */
 
-const NORDIC_PREVIEW = 4;
 const TRACKS_SVG = '<svg class="tracks-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21L10.4 3M15 21l3.4-18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M8.4 15.5h5.4M9.4 10h5.4M10.4 4.8h5.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity=".75"/></svg>';
 
 Object.assign(state, {
@@ -2360,10 +2108,6 @@ function nordicCard(r) {
     "</div></div></div></article>";
 }
 
-function nordicWxList(list) {
-  return state.nordicOpen ? list.concat(state.nordic) : list;
-}
-
 function setNordicSection(open) {
   const was = state.nordicOpen;
   state.nordicOpen = !!open;
@@ -2376,7 +2120,6 @@ function setNordicSection(open) {
   if (word) word.textContent = state.nordicOpen ? "Hide" : "Show";
   if (state.nordicOpen && !was && state.data) {
     renderNordic();
-    ensureExt(state.nordic);
     state.nordic.forEach(function (r) { if (state.nordicExpanded.has(r.id)) ensureResortWeather(r.id); });
   }
 }
@@ -2489,6 +2232,5 @@ function bindNordic() {
     if (!all) ids.slice(0, 6).forEach(function (id) { ensureResortWeather(id); });
   });
 }
-
 
 init();
