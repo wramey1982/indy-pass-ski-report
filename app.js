@@ -1375,7 +1375,6 @@ function renderAll() {
   renderOriginLabels();
   renderTerrain();
   renderMetrics();
-  renderSoon();
   renderPicks();
   renderLists();
   renderNordic();
@@ -1860,22 +1859,6 @@ function soonList() {
   });
   out.sort(function (a, b) { return a.iso < b.iso ? -1 : a.iso > b.iso ? 1 : a.r.rank - b.r.rank; });
   return out;
-}
-
-function renderSoon() {
-  const host = $("weekend-soon");
-  if (!host) return;
-  const list = soonList();
-  if (!list.length) {
-    host.hidden = true;
-    host.innerHTML = "";
-    return;
-  }
-  host.hidden = false;
-  host.innerHTML = '<p class="wk-soon-title">Opening before the weekend</p><div class="wk-soon-chips">' + list.map(function (x) {
-    const l = dayLabels(x.iso);
-    return '<a class="soon-chip" href="#resort-' + esc(x.r.id) + '" data-goto-resort="' + esc(x.r.id) + '"><strong>' + esc(x.r.name) + "</strong> <span>" + esc(l.wd + " " + l.md) + "</span></a>";
-  }).join("") + "</div>";
 }
 
 

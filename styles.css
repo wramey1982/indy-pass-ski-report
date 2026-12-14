@@ -1141,17 +1141,6 @@ section { scroll-margin-top: calc(var(--stick-top) + 12px); }
 .wk-note summary { cursor: pointer; font-weight: 700; color: var(--ink); min-height: 40px; display: flex; align-items: center; }
 .wk-note p { margin: 0 0 6px; max-width: 46rem; }
 @media (max-width: 899px) { .wk-from { display: none; } }
-.wk-soon { margin-top: 14px; padding: 12px; border-radius: 14px; background: var(--amber-bg); color: var(--amber); }
-.wk-soon[hidden] { display: none; }
-.wk-soon-title { margin: 0 0 8px; font-weight: 700; }
-.wk-soon-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.soon-chip {
-  display: inline-flex; gap: 6px; align-items: center; min-height: 36px; padding: 4px 12px;
-  border-radius: 999px; background: var(--surface); color: var(--ink); text-decoration: none;
-  border: 1px solid var(--line); font-size: 0.92rem;
-}
-.soon-chip span { color: var(--amber); font-weight: 700; }
-.soon-chip:hover { border-color: var(--accent); }
 .badge-soon { background: var(--amber-bg); color: var(--amber); }
 
 /* Tappable summary tiles */
@@ -1379,6 +1368,4 @@ tbody .share-btn { min-height: 36px; padding: 4px 10px; }
 @media (max-width: 420px) { .nordic-toggle { gap: 8px; } .nordic-toggle .ntag { padding: 2px 8px 2px 6px; } }
 @media (prefers-reduced-motion: reduce) { .nordic-toggle-action .chev { transition: none; } }
 
-/* Opening-soon strip now sits under the 4 summary tiles */
-.soon-strip { margin: 14px 0 0; }
 .metrics { margin-top: 14px; }
