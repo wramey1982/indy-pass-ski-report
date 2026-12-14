@@ -2620,9 +2620,22 @@ function goToNordic(id, updateHash) {
     const want = "#resort-" + id;
     if (location.hash !== want) history.replaceState(null, "", want);
   }
+  const place = function (smooth) {
+    const el = document.querySelector('.ncard[data-resort-row="' + CSS.escape(id) + '"]');
+    if (!el) return;
+    const top = el.getBoundingClientRect().top + window.scrollY - headerOffset();
+    window.scrollTo({ top: Math.max(0, top), behavior: smooth && !reducedMotion() ? "smooth" : "auto" });
+  };
+  const settle = function () {
+    const el = document.querySelector('.ncard[data-resort-row="' + CSS.escape(id) + '"]');
+    if (!el) return;
+    const off = el.getBoundingClientRect().top - headerOffset();
+    if (Math.abs(off) > 6) place(false);
+  };
   requestAnimationFrame(function () {
-    const top = target.getBoundingClientRect().top + window.scrollY - headerOffset();
-    window.scrollTo({ top: Math.max(0, top), behavior: reducedMotion() ? "auto" : "smooth" });
+    place(true);
+    setTimeout(settle, 900);
+    setTimeout(settle, 2200);
     flashTarget(target);
     const f = target.querySelector(".ncard-summary");
     if (f) f.focus({ preventScroll: true });
