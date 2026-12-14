@@ -81,6 +81,9 @@
 
   <main id="main">
     <div class="wrap">
+      <p id="offline-note" class="offline-note" role="status" hidden></p>
+      <div id="sl-banner" class="sl-banner" role="region" aria-label="Shared shortlist" hidden></div>
+      <div id="alert-banner" class="xalert" role="status" aria-live="polite" hidden></div>
       <section class="origin" id="origin-panel" aria-labelledby="origin-label">
         <form id="origin-form" class="origin-form" novalidate>
           <label id="origin-label" for="origin-input">Driving from:</label>
@@ -146,7 +149,10 @@
           </label>
           <button type="button" id="sort-dir" class="dir" aria-pressed="false">Low to high</button>
         </div>
-        <p id="result-count" class="result-count" aria-live="polite"></p>
+        <div class="result-row">
+          <p id="result-count" class="result-count" aria-live="polite"></p>
+          <button type="button" id="share-shortlist" class="sl-btn"><svg class="share-ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 12.5V3.2M6.6 6.4L10 3l3.4 3.4M4.5 10.5v5.2c0 .6.5 1 1 1h9c.6 0 1-.4 1-1v-5.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Share my shortlist</button>
+        </div>
         <p id="empty" class="empty">No mountains match these filters. Widen the drive time or clear Open only.</p>
         <div class="cards-toolbar" id="cards-toolbar">
           <button type="button" class="expand-all" id="expand-all" aria-expanded="false">Expand all</button>
@@ -233,6 +239,21 @@
   <noscript>
     <p class="noscript">This report needs JavaScript for the comparison, the ranking, and the live forecast.</p>
   </noscript>
+  <div id="cmp-tray" class="cmp-tray" role="region" aria-label="Compare tray" hidden>
+    <span id="cmp-tray-text" class="cmp-tray-text"></span>
+    <button type="button" id="cmp-open" class="cmp-open">Compare</button>
+    <button type="button" id="cmp-clear" class="cmp-clear" aria-label="Clear compare picks">✕</button>
+  </div>
+  <div id="cmp-view" class="cmp-view" role="dialog" aria-modal="true" aria-labelledby="cmp-title" hidden>
+    <div class="cmp-sheet">
+      <div class="cmp-top">
+        <div><h2 id="cmp-title">Side by side</h2><p id="cmp-hint" class="cmp-hint"></p></div>
+        <button type="button" id="cmp-close" class="cmp-close" aria-label="Close compare">✕</button>
+      </div>
+      <div id="cmp-cols" class="cmp-cols"></div>
+    </div>
+  </div>
   <script src="app.js" defer></script>
+  <script src="extras.js" defer></script>
 </body>
 </html>
