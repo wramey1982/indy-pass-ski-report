@@ -54,7 +54,6 @@ Visitors can type a starting address or ZIP in Driving from. The browser geocode
 
 ## Phone features
 
-- **Weekend card** ranks the open mountains by the Saturday and Sunday forecast. On a Sunday it shows the next weekend. Sunday usually comes from Open-Meteo because the Weather Service forecast stops a day short. Closed mountains with an opening date before the weekend get an Opening soon badge.
 - **Jump chips and Back to top** sit under the header. The compare filters (state, Open only, My mountains, max drive) stay pinned while the list scrolls.
 - **Favorites** are stored on the device in localStorage (`indy-ne-fav-v1`). **Share** uses the phone's share sheet, or copies a `#resort-{id}` link.
 - **Freshness badge** in the header is built from `reportDate` plus the time in `asOf` (for example "about 4:50 PM ET"). Keep that time format when you update the report. Green is under 24 hours old, amber under 4 days, red older.
@@ -73,4 +72,6 @@ Drive times for Nordic centers are included in the address box recalculation.
 ## Changes in this version
 
 - The Notes section at the bottom was removed. The OpenStreetMap credit moved to the footer. The per-resort `note` text is no longer printed. `note` stays in the JSON only to give the Opening soon badge and the planned opening day.
+- Nordic bar on phones: the Nordic tag and Show/Hide sit on one row, the title and count each on their own line, and the duplicate heading inside the expanded section is gone.
+- Review fixes: the section Refresh button no longer shrinks to an icon box on phones, the 7-day forecast shows exactly 7 tiles (the extra Open-Meteo day and its extra requests were dropped), tonight's tile shows the night summary and wind instead of a generic "Forecast", stale copy about a "best pick" was reworded, and unused weekend/best-mountain code and CSS were removed.
 - Expanded cards show a 4-day forecast and a "See 7-day forecast" link to that mountain or center in the full forecast.
