@@ -59,3 +59,18 @@ Visitors can type a starting address or ZIP in Driving from. The browser geocode
 - **Favorites** are stored on the device in localStorage (`indy-ne-fav-v1`). **Share** uses the phone's share sheet, or copies a `#resort-{id}` link.
 - **Freshness badge** in the header is built from `reportDate` plus the time in `asOf` (for example "about 4:50 PM ET"). Keep that time format when you update the report. Green is under 24 hours old, amber under 4 days, red older.
 - **Home screen**: `manifest.webmanifest` and `icons/`. Edit `icons/icon.svg` and push it; the workflow `.github/workflows/icons.yml` renders `apple-touch-icon.png`, `icon-192.png` and `icon-512.png` and commits them to the same branch.
+
+## Cross-country / Nordic centers
+
+The `nordic` array in `data/snow-report.json` holds the 16 standalone Indy Pass Nordic partners in Maine, Vermont, and New Hampshire (from the Indy Pass East list, tagged Cross Country). They have their own teal "Nordic" section and are never part of the alpine ranking, best pick, terrain chart, weekend ranking, or compare table. Alpine areas that also groom cross-country trails (Black Mountain of Maine, Jay Peak, Waterville Valley) stay in the alpine list and are named in `nordicMeta.alpineWithNordic`.
+
+Fixed fields, set once: `id` (always `nordic-...`), `name`, `town`, `state`, `kmTotal`, `trailsTotal`, `night`, `lat`, `lon`, `geocodeName`, `siteUrl`, `reportUrl`, `trailMapUrl`, `driveMiles`, `driveMinutes`.
+
+Weekly update, for each Nordic center: `status` ("Open", "Closed", or "No report"), `open` (true, false, or null when there is no report), `openingSoon` (true shows the Opening soon badge), `opening` (short text or null), `kmOpen`, `surface`, `base`, `baseInches`, `recentSnow`, `recentSnowInches`, `snowmaking`, `lastGroomed` (YYYY-MM-DD), `reportDate` (YYYY-MM-DD), `reportSource`, `latest` (one short sentence). Use `null` for anything the center does not report. Also bump `nordicMeta.asOf`.
+
+Drive times for Nordic centers are included in the address box recalculation.
+
+## Changes in this version
+
+- The Notes section at the bottom was removed. The OpenStreetMap credit moved to the footer. The per-resort `note` text is no longer printed. `note` stays in the JSON only to give the Opening soon badge and the planned opening day.
+- Expanded cards show a 4-day forecast and a "See 7-day forecast" link to that mountain or center in the full forecast.

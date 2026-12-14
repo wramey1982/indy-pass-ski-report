@@ -254,6 +254,14 @@ function liftsText(resort) {
   return `${resort.liftsOpen} / ${resort.liftsTotal}`;
 }
 
+function openingLabel(resort) {
+  if (!state.data) return "Closed";
+  const key = openingKey(resort.note, state.data.reportDate);
+  if (!Number.isFinite(key) || key < isoKey(weekendDates().today)) return "Closed";
+  const l = dayLabels(keyToIso(key));
+  return "Planned opening " + l.wd + " " + l.md;
+}
+
 function badge(resort) {
   if (resort.open) return '<span class="badge badge-open">Open</span>';
   const soon = state.soonIds && state.soonIds.has(resort.id)
@@ -265,7 +273,8 @@ function bestParagraph(resorts) {
   const open = resorts.filter((resort) => resort.open);
   if (!open.length) {
     const next = resorts.find((resort) => !resort.open);
-    const plan = next && next.note ? next.note : "opening day not set";
+    const label = next ? openingLabel(next) : "Closed";
+    const plan = label === "Closed" ? "opening day not set" : label.charAt(0).toLowerCase() + label.slice(1);
     return `None of the ${resorts.length} mountains are spinning lifts in this report. The soonest plan on the list is ${next ? placeName(next) : "unlisted"}: ${plan}.`;
   }
   const best = open[0];
@@ -292,7 +301,6 @@ function bestParagraph(resorts) {
   if (snowiest.id !== best.id && (snowiest.recentSnowInches ?? 0) > 0) {
     sentences.push(`${placeName(snowiest)} has the most recent snow, ${snowiest.recentSnow}, if the ${proseDuration(snowiest.driveMinutes)} drive sounds right.`);
   }
-  if (best.note) sentences.push(best.note);
   return sentences.join(" ");
 }
 
@@ -387,13 +395,11 @@ function renderPicks() {
   const open = state.resorts.filter((resort) => resort.open);
   const picks = topPicks(state.resorts);
   $("picks").innerHTML = picks.map(({ role, resort }) => {
-    const note = resort.note ? `<p class="note">${esc(resort.note)}</p>` : "";
     return `<article class="pick">
       <p class="kicker">${esc(role)}</p>
       <div class="pick-title"><h3>${esc(resort.name)}</h3>${badge(resort)}<span class="rankpill">#${resort.rank}</span></div>
       <p class="sub">${esc(resort.town)}, ${esc(resort.state)}</p>
       <p>${esc(pickReason(role, resort, open))}</p>
-      ${note}
       <dl class="pick-stats">
         <div><dt>Trails</dt><dd>${esc(trailsText(resort))}</dd></div>
         <div><dt>Lifts</dt><dd>${esc(liftsText(resort))}</dd></div>
@@ -454,14 +460,12 @@ function renderLists() {
   $("result-count").textContent = `Showing ${rows.length} of ${state.resorts.length} mountains`;
   syncSortControls();
   $("tbody").innerHTML = rows.map((resort) => {
-    const note = resort.note ? `<p class="note">${esc(resort.note)}</p>` : "";
     const report = safeUrl(resort.reportUrl);
     const selected = resort.id === state.selected ? "true" : "false";
     return `<tr data-resort-row="${esc(resort.id)}" aria-selected="${selected}">
       <th scope="row">
         <div class="name-line">${favButton(resort, "fav-inline")}<button type="button" class="name-btn" data-select="${esc(resort.id)}">${esc(resort.name)}</button></div>
         <div class="sub">${esc(resort.town)}, ${esc(resort.state)}</div>
-        ${note}
         <div class="row-links">
           ${report ? `<a href="${esc(report)}" target="_blank" rel="noopener noreferrer">Snow report</a>` : ""}
           ${trailMapLink(resort)}
@@ -482,13 +486,12 @@ function renderLists() {
   }).join("");
 
   $("cards").innerHTML = rows.map((resort) => {
-    const note = resort.note ? `<p class="note">${esc(resort.note)}</p>` : "";
     const report = safeUrl(resort.reportUrl);
     const selected = resort.id === state.selected ? "true" : "false";
     const expanded = state.expanded.has(resort.id);
     const key = resort.open
       ? (resort.trailsOpen == null ? "Open" : `Trails open ${resort.trailsOpen} of ${resort.trailsTotal}`)
-      : (resort.note || "Closed");
+      : openingLabel(resort);
     const panelId = `rcard-panel-${resort.id}`;
     return `<article class="rcard ${resort.open ? "is-open" : "is-closed"}${expanded ? " is-expanded" : ""}" data-resort-row="${esc(resort.id)}" aria-selected="${selected}">
       ${favButton(resort)}
@@ -504,7 +507,6 @@ function renderLists() {
       <div class="rcard-panel" id="${esc(panelId)}">
         <div class="rcard-panel-inner">
           <p class="sub rcard-loc">${esc(resort.town)}, ${esc(resort.state)}</p>
-          ${resort.open ? note : ""}
           <dl>
             <div><dt>Trails</dt><dd>${esc(trailsText(resort))}</dd></div>
             <div><dt>Lifts</dt><dd>${esc(liftsText(resort))}</dd></div>
@@ -533,9 +535,10 @@ function renderLists() {
 function fillResortSelect() {
   const select = $("wx-resort");
   const current = state.selected;
-  select.innerHTML = state.resorts.map((resort) =>
-    `<option value="${esc(resort.id)}">${esc(resort.name)} (${esc(resort.state)})</option>`
-  ).join("");
+  const opt = (resort) => `<option value="${esc(resort.id)}">${esc(resort.name)} (${esc(resort.state)})</option>`;
+  select.innerHTML = state.nordic && state.nordic.length
+    ? `<optgroup label="Alpine mountains">${state.resorts.map(opt).join("")}</optgroup><optgroup label="Nordic centers">${state.nordic.map(opt).join("")}</optgroup>`
+    : state.resorts.map(opt).join("");
   if (current) select.value = current;
 }
 
@@ -547,8 +550,9 @@ function markSelected() {
 }
 
 function selectResort(id, scroll) {
-  if (!state.resorts.some((resort) => resort.id === id)) return;
+  if (!anyResort(id)) return;
   state.selected = id;
+  if (isNordic(id)) ensureResortWeather(id);
   if (location.hash !== `#resort-${id}`) history.replaceState(null, "", `#resort-${id}`);
   markSelected();
   renderWeather();
@@ -943,13 +947,14 @@ function renderWeather() {
   host.style.setProperty("--wx-n", String(allDays.length));
   host.innerHTML = allDays.map((day) => {
     const labels = dayLabels(day.date);
-    const high = day.high == null ? "—" : `${day.high}°`;
-    const low = day.low == null ? "" : ` / ${day.low}°`;
+    const tonight = day.high == null && day.low != null;
+    const high = tonight ? `${day.low}°` : day.high == null ? "—" : `${day.high}°`;
+    const low = tonight ? " tonight" : day.low == null ? "" : ` / ${day.low}°`;
     return `<article class="wx-day">
       <div class="dow">${esc(labels.wd)}</div>
       <div class="dom">${esc(labels.md)}</div>
       ${icon(day.kind)}
-      <p class="wx-temp"><span class="hi ${tempClass(day.high)}">${esc(high)}</span><span class="lo">${esc(low)}</span></p>
+      <p class="wx-temp"><span class="hi ${tempClass(tonight ? day.low : day.high)}">${esc(high)}</span><span class="lo">${esc(low)}</span></p>
       <p class="wx-sum">${esc(day.summary || "Forecast")}</p>
       <p class="wx-meta">${esc(windLine(day))}</p>
       <p class="wx-meta">${esc(formatAmount(day))}</p>
@@ -1014,7 +1019,7 @@ function renderOutlook() {
   el.textContent = outlookText(rec.days, best);
   mini.innerHTML = rec.days.map((day) => {
     const labels = dayLabels(day.date);
-    const high = day.high == null ? "—" : `${day.high}°`;
+    const high = day.high == null ? (day.low == null ? "—" : `${day.low}°`) : `${day.high}°`;
     return `<div class="mini">${icon(day.kind)}<div>${esc(labels.wd)}</div><strong>${esc(high)}</strong></div>`;
   }).join("");
 }
@@ -1059,7 +1064,7 @@ async function loadWeather(force) {
     renderWeather();
     renderOutlook();
     onWxUpdate(null);
-    ensureExt(state.resorts);
+    ensureExt(state.resorts.concat(state.nordic));
     return;
   }
   state.wxLoading = true;
@@ -1096,7 +1101,7 @@ async function loadWeather(force) {
   renderWeather();
   renderOutlook();
   onWxUpdate(null);
-  ensureExt(state.resorts);
+  ensureExt(state.resorts.concat(state.nordic));
 }
 
 function currentTheme() {
@@ -1248,6 +1253,7 @@ function scrollToTarget(el) {
 }
 
 function goToResort(id, updateHash) {
+  if (isNordic(id)) return goToNordic(id, updateHash);
   if (!state.resorts.some((r) => r.id === id)) return false;
   revealIfFiltered(id);
   let target;
@@ -1286,6 +1292,7 @@ function resortIdFromHash() {
   const raw = decodeURIComponent(location.hash.slice(1));
   if (!raw) return null;
   const id = raw.startsWith("resort-") ? raw.slice(7) : raw;
+  if (isNordic(id)) return { id, deep: true };
   return state.resorts.some((r) => r.id === id) ? { id, deep: raw.startsWith("resort-") } : null;
 }
 
@@ -1380,6 +1387,7 @@ function renderAll() {
   renderOutlook();
   renderWeekend();
   renderBestShort();
+  renderNordic();
 }
 
 /* ---------- Starting address ---------- */
@@ -1400,7 +1408,7 @@ function setOriginStatus(text, kind) {
 }
 
 function applyHomeDrives() {
-  state.data.resorts.forEach((r) => {
+  state.data.resorts.concat(state.data.nordic || []).forEach((r) => {
     r.driveMiles = r.homeDriveMiles;
     r.driveMinutes = r.homeDriveMinutes;
   });
@@ -1512,7 +1520,7 @@ async function geocodePlace(query) {
 }
 
 async function routeFrom(lat, lon) {
-  const resorts = state.data.resorts;
+  const resorts = state.data.resorts.concat(state.data.nordic || []);
   const coords = [`${lon},${lat}`, ...resorts.map((r) => `${r.lon},${r.lat}`)].join(";");
   const data = await fetchWithTimeout(`https://router.project-osrm.org/table/v1/driving/${coords}?sources=0&annotations=distance,duration`, 15000);
   if (!data || data.code !== "Ok" || !data.distances || !data.durations) throw new Error("routing failed");
@@ -1528,7 +1536,7 @@ async function routeFrom(lat, lon) {
 
 function applyDrives(routes) {
   const byId = new Map(routes.map((x) => [x.id, x]));
-  state.data.resorts.forEach((r) => {
+  state.data.resorts.concat(state.data.nordic || []).forEach((r) => {
     const x = byId.get(r.id);
     if (x) { r.driveMiles = x.miles; r.driveMinutes = x.minutes; }
   });
@@ -1610,6 +1618,8 @@ async function init() {
   }
   state.data = data;
   data.resorts.forEach((r) => { r.homeDriveMiles = r.driveMiles; r.homeDriveMinutes = r.driveMinutes; });
+  state.nordic = Array.isArray(data.nordic) ? data.nordic : [];
+  state.nordic.forEach((r) => { r.type = "nordic"; r.homeDriveMiles = r.driveMiles; r.homeDriveMinutes = r.driveMinutes; });
   state.origin = homeOrigin();
   state.resorts = rankResorts(data);
   const hash = location.hash.slice(1);
@@ -1625,11 +1635,14 @@ async function init() {
   bindOrigin();
   loadFavs();
   bindEnhancements();
+  bindNordic();
   setupFreshness(data);
   renderAll();
-  ensureExt(state.resorts.filter((r) => r.open));
+  ensureExt(state.resorts.filter((r) => r.open).concat(state.nordic));
   loadWeather(false);
   if (hashed && hashInfo.deep) setTimeout(() => goToResort(hashed.id, false), 60);
+  const hashedNordic = !hashed && state.nordic.find((r) => r.id === hashInfo.id);
+  if (hashedNordic) setTimeout(() => goToResort(hashedNordic.id, false), 120);
   const saved = loadSavedOrigin();
   if (saved) {
     $("origin-input").value = saved.query;
@@ -1646,8 +1659,8 @@ const FAV_KEY = "indy-ne-fav-v1";
 const WEEKEND_PREVIEW = 3;
 const STAR_SVG = '<svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.3l2.7 5.5 6 .9-4.4 4.2 1 6L12 17.1l-5.3 2.8 1-6-4.4-4.2 6-.9z"/></svg>';
 const SHARE_SVG = '<svg class="share-ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 12.5V3.2M6.6 6.4L10 3l3.4 3.4M4.5 10.5v5.2c0 .6.5 1 1 1h9c.6 0 1-.4 1-1v-5.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const JUMP_IDS = { weekend: "weekend", terrain: "terrain", picks: "picks-section", compare: "compare", weather: "weather" };
-const JUMP_ORDER = ["weekend", "terrain", "picks", "compare", "weather"];
+const JUMP_IDS = { weekend: "weekend", terrain: "terrain", picks: "picks-section", compare: "compare", nordic: "nordic", weather: "weather" };
+const JUMP_ORDER = ["weekend", "terrain", "picks", "compare", "nordic", "weather"];
 
 Object.assign(state, {
   fav: new Set(),
@@ -1810,12 +1823,13 @@ function onWxUpdate(id) {
   wkTimer = setTimeout(function () {
     wkTimer = null;
     renderWeekend();
+    renderNordicWeekend();
     renderWeather();
   }, 120);
 }
 
 function ensureResortWeather(id) {
-  const r = state.resorts.find(function (x) { return x.id === id; });
+  const r = anyResort(id);
   if (!r) return;
   const rec = state.wx[id];
   if (rec && rec.days && rec.days.length) {
@@ -2022,9 +2036,10 @@ function cwTile(d, wk) {
   const l = dayLabels(d.date);
   const weekend = d.date === wk.sat || d.date === wk.sun;
   const chance = d.precipChance == null ? "" : Math.round(d.precipChance) + "%";
-  const hi = d.high == null ? "\u2014" : d.high + "\u00b0";
-  const lo = d.low == null ? "" : d.low + "\u00b0";
-  const label = weekdayLong(d.date) + " " + l.md + ": high " + (d.high == null ? "unknown" : d.high) + ", low " + (d.low == null ? "unknown" : d.low) +
+  const tonight = d.high == null && d.low != null;
+  const hi = tonight ? d.low + "\u00b0" : d.high == null ? "\u2014" : d.high + "\u00b0";
+  const lo = tonight ? "tonight" : d.low == null ? "" : d.low + "\u00b0";
+  const label = weekdayLong(d.date) + " " + l.md + (tonight ? ": tonight's low " + d.low : ": high " + (d.high == null ? "unknown" : d.high) + ", low " + (d.low == null ? "unknown" : d.low)) +
     (d.summary ? ", " + d.summary : "") + (chance ? ", " + chance + " chance of precipitation" : "");
   return '<div class="cw-day' + (weekend ? " is-weekend" : "") + '" role="group" aria-label="' + esc(label) + '">' +
     '<span class="cw-dow">' + esc(l.wd) + "</span>" + icon(d.kind) +
@@ -2032,7 +2047,7 @@ function cwTile(d, wk) {
 }
 
 function renderCardWx(id) {
-  const card = document.querySelector('.rcard[data-resort-row="' + id + '"]');
+  const card = document.querySelector('.rcard[data-resort-row="' + id + '"], .ncard[data-resort-row="' + id + '"]');
   if (!card || !card.classList.contains("is-expanded")) return;
   const host = card.querySelector(".rcard-wx");
   if (!host) return;
@@ -2044,14 +2059,16 @@ function renderCardWx(id) {
     return;
   }
   const wk = weekendDates();
-  host.innerHTML = '<div class="cw-head"><span>' + days.length + '-day forecast</span>' +
-    '<button type="button" class="text-btn cw-more" data-select="' + esc(id) + '" data-scroll="1">Full details</button></div>' +
-    '<div class="cw-grid">' + days.map(function (d) { return cwTile(d, wk); }).join("") + "</div>" +
-    '<p class="cw-key">High, low, and chance of precipitation. The outlined days are the weekend.</p>';
+  const four = days.slice(0, 4);
+  const anyWeekend = four.some(function (d) { return d.date === wk.sat || d.date === wk.sun; });
+  host.innerHTML = '<div class="cw-head"><span>4-day forecast</span></div>' +
+    '<div class="cw-grid">' + four.map(function (d) { return cwTile(d, wk); }).join("") + "</div>" +
+    '<p class="cw-key">High, low, and chance of precipitation.' + (anyWeekend ? " The outlined days are the weekend." : "") + "</p>" +
+    '<button type="button" class="cw-seven" data-select="' + esc(id) + '" data-scroll="1">See 7-day forecast <span aria-hidden="true">\u2192</span></button>';
 }
 
 function fillExpandedWx() {
-  document.querySelectorAll(".rcard.is-expanded").forEach(function (card) { renderCardWx(card.dataset.resortRow); });
+  document.querySelectorAll(".rcard.is-expanded, .ncard.is-expanded").forEach(function (card) { renderCardWx(card.dataset.resortRow); });
 }
 
 function onCardExpanded(id) {
@@ -2097,7 +2114,7 @@ function syncFavUi() {
 }
 
 function toggleFav(id) {
-  const r = state.resorts.find(function (x) { return x.id === id; });
+  const r = anyResort(id);
   if (!r) return;
   const on = !state.fav.has(id);
   if (on) state.fav.add(id); else state.fav.delete(id);
@@ -2109,7 +2126,8 @@ function toggleFav(id) {
   syncFavUi();
   renderWeekend();
   if (state.favOnly) renderLists();
-  showToast(on ? "Added " + r.name + " to My mountains" : "Removed " + r.name + " from My mountains");
+  if (state.nordicFavOnly) renderNordic();
+  showToast(on ? "Added " + r.name + " to " + (r.type === "nordic" ? "My centers" : "My mountains") : "Removed " + r.name + " from " + (r.type === "nordic" ? "My centers" : "My mountains"));
 }
 
 /* ---------- Share ---------- */
@@ -2152,13 +2170,16 @@ async function copyText(text) {
 }
 
 async function shareResort(id) {
-  const r = state.resorts.find(function (x) { return x.id === id; });
+  const r = anyResort(id);
   if (!r) return;
   const url = shareUrl(id);
-  const title = r.name + " \u00b7 Indy Pass NE ski report";
-  const text = r.open
+  const nordicShare = r.type === "nordic";
+  const title = r.name + " \u00b7 Indy Pass NE " + (nordicShare ? "Nordic" : "ski") + " report";
+  const text = nordicShare
+    ? r.name + " (Nordic): " + nordicKey(r).toLowerCase() + ", " + formatMi(r.driveMiles) + " mi from " + originShort() + "."
+    : r.open
     ? r.name + ": " + (r.trailsOpen == null ? "open" : r.trailsOpen + " of " + r.trailsTotal + " trails open") + ", " + formatMi(r.driveMiles) + " mi from " + originShort() + "."
-    : r.name + " is closed right now" + (r.note ? " (" + r.note + ")" : "") + ".";
+    : r.name + " is closed right now.";
   if (navigator.share) {
     try {
       await navigator.share({ title: title, text: text, url: url });
@@ -2381,6 +2402,251 @@ function bindEnhancements() {
   }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(updateStickyVars);
   onScroll();
+}
+
+
+/* ======================================================================
+   Cross-country / Nordic centers (kept apart from the alpine ranking)
+   ====================================================================== */
+
+const NORDIC_PREVIEW = 4;
+const TRACKS_SVG = '<svg class="tracks-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21L10.4 3M15 21l3.4-18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M8.4 15.5h5.4M9.4 10h5.4M10.4 4.8h5.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity=".75"/></svg>';
+
+Object.assign(state, {
+  nordic: [],
+  nordicOpenOnly: false,
+  nordicFavOnly: false,
+  nordicSort: "open",
+  nordicExpanded: new Set(),
+  nordicWeekAll: false,
+});
+
+function isNordic(id) {
+  return state.nordic.some(function (r) { return r.id === id; });
+}
+
+function anyResort(id) {
+  return state.resorts.find(function (x) { return x.id === id; }) || state.nordic.find(function (x) { return x.id === id; }) || null;
+}
+
+function nordicRank(r) {
+  if (r.open) return 0;
+  if (r.openingSoon) return 1;
+  return r.status === "No report" ? 3 : 2;
+}
+
+function nordicSorted() {
+  const list = state.nordic.slice();
+  list.sort(function (a, b) {
+    if (state.nordicSort === "drive") return a.driveMinutes - b.driveMinutes || a.name.localeCompare(b.name);
+    return nordicRank(a) - nordicRank(b) || (b.kmOpen || 0) - (a.kmOpen || 0) || a.driveMinutes - b.driveMinutes;
+  });
+  return list;
+}
+
+function nordicFiltered() {
+  return nordicSorted().filter(function (r) {
+    if (state.nordicOpenOnly && !(r.open || r.openingSoon)) return false;
+    if (state.nordicFavOnly && !state.fav.has(r.id)) return false;
+    return true;
+  });
+}
+
+function fmtKm(n) {
+  if (n == null) return "";
+  return (Math.round(n * 10) / 10).toString().replace(/\.0$/, "");
+}
+
+function nordicBadge(r) {
+  const tag = '<span class="ntag">' + TRACKS_SVG + "Nordic</span>";
+  let st;
+  if (r.open) st = '<span class="badge badge-open">Open</span>';
+  else if (r.status === "No report") st = '<span class="badge badge-noreport">No report</span>';
+  else st = '<span class="badge badge-closed">Closed</span>';
+  const soon = !r.open && r.openingSoon ? ' <span class="badge badge-soon">Opening soon</span>' : "";
+  return tag + st + soon;
+}
+
+function nordicKey(r) {
+  const total = r.kmTotal == null ? "" : fmtKm(r.kmTotal) + " km of trails";
+  if (r.open) return (r.kmOpen == null ? "Open" : fmtKm(r.kmOpen) + " km open") + (r.kmTotal == null ? "" : " of " + fmtKm(r.kmTotal) + " km");
+  if (r.status === "No report") return "No current report" + (total ? " \u00b7 " + total : "");
+  return (r.openingSoon ? "Opening soon" : "Closed") + (total ? " \u00b7 " + total : "");
+}
+
+function reportAgeText(iso) {
+  if (!iso) return "";
+  const today = weekendDates().today;
+  const days = Math.round((calendarDate(today) - calendarDate(iso)) / 86400000);
+  if (days <= 0) return "today";
+  if (days === 1) return "yesterday";
+  if (days < 21) return days + " days ago";
+  return "last season";
+}
+
+function shortDay(iso) {
+  const l = dayLabels(iso);
+  return l.wd + " " + l.md + (iso.slice(0, 4) !== weekendDates().today.slice(0, 4) ? "/" + iso.slice(2, 4) : "");
+}
+
+function nordicStat(label, value) {
+  return '<div><dt>' + esc(label) + "</dt><dd>" + esc(value == null || value === "" ? "\u2014" : value) + "</dd></div>";
+}
+
+function nordicCard(r) {
+  const expanded = state.nordicExpanded.has(r.id);
+  const panelId = "ncard-panel-" + r.id;
+  const report = safeUrl(r.reportUrl);
+  const site = safeUrl(r.siteUrl);
+  const kmLine = r.kmTotal == null ? null : (r.kmOpen == null ? "unknown" : fmtKm(r.kmOpen)) + " of " + fmtKm(r.kmTotal) + " km";
+  const groomed = r.lastGroomed ? shortDay(r.lastGroomed) : null;
+  const rep = r.reportDate ? shortDay(r.reportDate) + " (" + reportAgeText(r.reportDate) + ")" + (r.reportSource ? ", " + r.reportSource : "") : null;
+  const cls = "ncard " + (r.open ? "is-open" : "is-closed") + (expanded ? " is-expanded" : "");
+  return '<article class="' + cls + '" data-resort-row="' + esc(r.id) + '" data-nordic="1">' +
+    favButton(r) +
+    '<button type="button" class="rcard-summary ncard-summary" data-nexpand="' + esc(r.id) + '" aria-expanded="' + (expanded ? "true" : "false") + '" aria-controls="' + esc(panelId) + '">' +
+    '<span class="rcard-sum-top">' + nordicBadge(r) + "</span>" +
+    '<span class="rcard-sum-name">' + esc(r.name) + ' <span class="rcard-sum-state">(' + esc(r.state) + ")</span></span>" +
+    '<span class="rcard-sum-meta"><span class="rcard-sum-key' + (r.open ? "" : " is-quiet") + '">' + esc(nordicKey(r)) + "</span>" +
+    '<span class="rcard-sum-drive">' + esc(formatMi(r.driveMiles)) + " mi \u00b7 " + esc(shortDur(r.driveMinutes)) + "</span></span>" +
+    '<svg class="chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+    "</button>" +
+    '<div class="rcard-panel" id="' + esc(panelId) + '"><div class="rcard-panel-inner">' +
+    '<p class="sub rcard-loc">' + esc(r.town) + ", " + esc(r.state) + " \u00b7 cross-country skiing</p>" +
+    "<dl>" +
+    nordicStat("Trails open", kmLine) +
+    nordicStat("Surface", r.surface) +
+    nordicStat("Base", r.base) +
+    nordicStat("Recent snow", r.recentSnow) +
+    nordicStat("Last groomed", groomed) +
+    nordicStat("Trail network", r.trailsTotal == null ? null : r.trailsTotal + " trails" + (r.kmTotal == null ? "" : ", " + fmtKm(r.kmTotal) + " km") + (r.night ? ", night skiing" : "")) +
+    nordicStat("Drive from " + originShort(), formatMi(r.driveMiles) + " mi \u00b7 " + shortDur(r.driveMinutes)) +
+    nordicStat("Latest report", rep) +
+    "</dl>" +
+    (r.opening && !r.open ? '<p class="nopen"><strong>Opening:</strong> ' + esc(r.opening) + "</p>" : "") +
+    (r.latest ? '<p class="nlatest">' + esc(r.latest) + "</p>" : "") +
+    '<div class="rcard-wx" data-wx-for="' + esc(r.id) + '"></div>' +
+    '<div class="row-links">' +
+    (report ? '<a href="' + esc(report) + '" target="_blank" rel="noopener noreferrer">Trail report</a>' : "") +
+    trailMapLink(r) +
+    (site ? '<a href="' + esc(site) + '" target="_blank" rel="noopener noreferrer">Website</a>' : "") +
+    '<a href="' + esc(directionsUrl(r)) + '" target="_blank" rel="noopener noreferrer">Directions</a>' +
+    shareButton(r) +
+    "</div></div></div></article>";
+}
+
+function renderNordicStats() {
+  const host = $("nordic-stats");
+  if (!host) return;
+  const open = state.nordic.filter(function (r) { return r.open; });
+  const soon = state.nordic.filter(function (r) { return !r.open && r.openingSoon; });
+  const km = open.reduce(function (s, r) { return s + (r.kmOpen || 0); }, 0);
+  host.innerHTML = '<div class="nstat"><strong>' + open.length + "</strong><span>open now</span></div>" +
+    '<div class="nstat"><strong>' + soon.length + "</strong><span>opening soon</span></div>" +
+    '<div class="nstat"><strong>' + esc(fmtKm(km) || "0") + '</strong><span>km open in total</span></div>' +
+    '<div class="nstat"><strong>' + state.nordic.length + "</strong><span>Indy Nordic centers</span></div>";
+}
+
+function renderNordic() {
+  const host = $("nordic-cards");
+  if (!host || !state.data) return;
+  const rows = nordicFiltered();
+  $("nordic-count").textContent = "Showing " + rows.length + " of " + state.nordic.length + " Nordic centers";
+  const empty = $("nordic-empty");
+  empty.hidden = rows.length > 0;
+  empty.textContent = state.nordicFavOnly && !state.fav.size
+    ? "No favorites yet. Tap the star on any Nordic center to add it to My centers."
+    : "No Nordic centers match. Clear Open or opening soon, or My centers.";
+  host.innerHTML = rows.map(nordicCard).join("");
+  renderNordicStats();
+  renderNordicWeekend();
+  fillExpandedWx();
+}
+
+function renderNordicWeekend() {
+  const list = $("nwk-list");
+  if (!list || !state.data) return;
+  const wk = weekendDates();
+  const sat = dayLabels(wk.sat);
+  const sun = dayLabels(wk.sun);
+  $("nwk-heading").textContent = (wk.next ? "Next weekend" : "This weekend") + " at the Nordic centers";
+  const rows = nordicSorted();
+  list.innerHTML = rows.map(function (r, i) {
+    const cls = r.open ? "wk-great" : r.openingSoon ? "wk-fair" : "wk-pending";
+    const label = r.open ? "Open" : r.openingSoon ? "Opening soon" : r.status === "No report" ? "No report" : "Closed";
+    const hidden = i >= NORDIC_PREVIEW && !state.nordicWeekAll ? " hidden" : "";
+    return '<li class="wk-row nwk-row"' + hidden + '><a class="wk-link nwk-link" href="#resort-' + esc(r.id) + '" data-goto-resort="' + esc(r.id) + '">' +
+      '<span class="wk-rank nwk-rank">' + TRACKS_SVG + "</span>" +
+      '<span class="wk-name">' + esc(r.name) + ' <span class="wk-st">(' + esc(r.state) + ")</span></span>" +
+      '<span class="wk-verdict ' + cls + '">' + esc(label) + "</span>" +
+      '<span class="wk-days">' + wkDayHtml("Sat " + sat.md, dayFor(r.id, wk.sat)) + wkDayHtml("Sun " + sun.md, dayFor(r.id, wk.sun)) + "</span>" +
+      '<span class="wk-drive">' + esc(formatMi(r.driveMiles)) + " mi \u00b7 " + esc(shortDur(r.driveMinutes)) + "</span>" +
+      '<span class="wk-go" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M8 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>' +
+      '<span class="sr">View ' + esc(r.name) + " details</span></a></li>";
+  }).join("");
+  const toggle = $("nwk-toggle");
+  toggle.hidden = rows.length <= NORDIC_PREVIEW;
+  toggle.setAttribute("aria-expanded", state.nordicWeekAll ? "true" : "false");
+  toggle.textContent = state.nordicWeekAll ? "Show fewer" : "Show all " + rows.length + " Nordic centers";
+}
+
+function toggleNordicCard(id) {
+  if (state.nordicExpanded.has(id)) state.nordicExpanded.delete(id);
+  else state.nordicExpanded.add(id);
+  const open = state.nordicExpanded.has(id);
+  const card = document.querySelector('.ncard[data-resort-row="' + CSS.escape(id) + '"]');
+  if (!card) return;
+  card.classList.toggle("is-expanded", open);
+  const b = card.querySelector(".ncard-summary");
+  if (b) b.setAttribute("aria-expanded", open ? "true" : "false");
+  if (open) onCardExpanded(id);
+}
+
+function goToNordic(id, updateHash) {
+  const r = state.nordic.find(function (x) { return x.id === id; });
+  if (!r) return false;
+  if (!nordicFiltered().some(function (x) { return x.id === id; })) {
+    state.nordicOpenOnly = false;
+    state.nordicFavOnly = false;
+    $("nordic-open-only").checked = false;
+    $("nordic-fav-only").checked = false;
+  }
+  state.nordicExpanded.add(id);
+  renderNordic();
+  onCardExpanded(id);
+  const target = document.querySelector('.ncard[data-resort-row="' + CSS.escape(id) + '"]');
+  if (!target) return false;
+  if (updateHash !== false) {
+    const want = "#resort-" + id;
+    if (location.hash !== want) history.replaceState(null, "", want);
+  }
+  requestAnimationFrame(function () {
+    const top = target.getBoundingClientRect().top + window.scrollY - headerOffset();
+    window.scrollTo({ top: Math.max(0, top), behavior: reducedMotion() ? "auto" : "smooth" });
+    flashTarget(target);
+    const f = target.querySelector(".ncard-summary");
+    if (f) f.focus({ preventScroll: true });
+  });
+  return true;
+}
+
+function bindNordic() {
+  document.body.addEventListener("click", function (event) {
+    const ex = event.target.closest("[data-nexpand]");
+    if (ex) toggleNordicCard(ex.dataset.nexpand);
+  });
+  $("nordic-open-only").addEventListener("change", function (e) { state.nordicOpenOnly = e.target.checked; renderNordic(); });
+  $("nordic-fav-only").addEventListener("change", function (e) { state.nordicFavOnly = e.target.checked; renderNordic(); });
+  $("nordic-sort").addEventListener("change", function (e) { state.nordicSort = e.target.value; renderNordic(); });
+  $("nwk-toggle").addEventListener("click", function () { state.nordicWeekAll = !state.nordicWeekAll; renderNordicWeekend(); });
+  $("nordic-expand-all").addEventListener("click", function () {
+    const ids = nordicFiltered().map(function (r) { return r.id; });
+    const all = ids.length > 0 && ids.every(function (id) { return state.nordicExpanded.has(id); });
+    ids.forEach(function (id) { if (all) state.nordicExpanded.delete(id); else state.nordicExpanded.add(id); });
+    $("nordic-expand-all").textContent = all ? "Expand all" : "Collapse all";
+    renderNordic();
+    if (!all) ids.slice(0, 6).forEach(function (id) { ensureResortWeather(id); });
+  });
 }
 
 
