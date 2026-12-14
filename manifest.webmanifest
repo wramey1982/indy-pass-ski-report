@@ -1,7 +1,7 @@
 {
   "name": "Indy Pass New England Ski Report",
   "short_name": "Indy NE Ski",
-  "description": "Compare every Indy Pass alpine ski area in Maine, Vermont, and New Hampshire: open terrain, weekend forecast, and drive time.",
+  "description": "Compare every Indy Pass alpine ski area in Maine, Vermont, and New Hampshire: open terrain, 7-day forecast, drive time, and cross-country centers.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

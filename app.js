@@ -397,6 +397,7 @@ function renderLists() {
           <a href="${esc(directionsUrl(resort))}" target="_blank" rel="noopener noreferrer">Directions</a>
           <button type="button" class="text-btn" data-select="${esc(resort.id)}" data-scroll="1">7-day forecast</button>
           ${shareButton(resort)}
+          ${typeof cmpButtonHtml === "function" ? cmpButtonHtml(resort) : ""}
         </div>
       </th>
       <td class="num">${resort.rank}</td>
@@ -441,11 +442,13 @@ function renderLists() {
             <div><dt>Drive from ${esc(originShort())}</dt><dd>${esc(formatMi(resort.driveMiles))} mi · ${esc(shortDur(resort.driveMinutes))}</dd></div>
           </dl>
           <div class="rcard-wx" data-wx-for="${esc(resort.id)}"></div>
+          ${typeof xtraHostHtml === "function" ? xtraHostHtml(resort) : ""}
           <div class="row-links">
             ${report ? `<a href="${esc(report)}" target="_blank" rel="noopener noreferrer">Snow report</a>` : ""}
             ${trailMapLink(resort)}
             <a href="${esc(directionsUrl(resort))}" target="_blank" rel="noopener noreferrer">Directions</a>
             ${shareButton(resort)}
+            ${typeof cmpButtonHtml === "function" ? cmpButtonHtml(resort) : ""}
           </div>
         </div>
       </div>
@@ -1459,6 +1462,7 @@ async function init() {
   try {
     const res = await fetch("data/snow-report.json");
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    state.fromCache = res.headers.get("X-Indy-Cache") === "1";
     data = await res.json();
   } catch (err) {
     $("updated").textContent = "The snow report file did not load.";
