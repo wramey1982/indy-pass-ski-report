@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Indy Pass New England Ski Report</title>
-  <meta name="description" content="Compare every Indy Pass alpine ski area in Maine, Vermont, and New Hampshire. Snow conditions, drive time from Madbury, and a 7-day forecast. No account.">
+  <meta name="description" content="Compare every Indy Pass alpine ski area and cross-country Nordic center in Maine, Vermont, and New Hampshire. Snow conditions, drive time from Madbury, and a 7-day forecast. No account.">
   <meta name="theme-color" content="#e6eef3" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0c141c" media="(prefers-color-scheme: dark)">
   <meta name="mobile-web-app-capable" content="yes">
@@ -47,6 +47,7 @@
     <a href="#terrain" data-jump="terrain">Terrain</a>
     <a href="#picks-section" data-jump="picks">Picks</a>
     <a href="#compare" data-jump="compare">Compare</a>
+    <a href="#nordic" data-jump="nordic" class="jump-nordic">Nordic</a>
     <a href="#weather" data-jump="weather">Forecast</a>
   </nav>
 
@@ -207,6 +208,37 @@
         </details>
       </section>
 
+      <section class="nordic" id="nordic" aria-labelledby="nordic-heading">
+        <div class="section-head nordic-head">
+          <div>
+            <p class="nordic-kicker"><span class="ntag"><svg class="tracks-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21L10.4 3M15 21l3.4-18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M8.4 15.5h5.4M9.4 10h5.4M10.4 4.8h5.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity=".75"/></svg>Nordic</span> Cross-country skiing, not downhill</p>
+            <h2 id="nordic-heading">Cross-country / Nordic</h2>
+            <p class="section-lead">Indy Pass Nordic partners in Maine, Vermont, and New Hampshire. They are measured in kilometers of groomed trail, have no lifts, and are not part of the alpine ranking, best pick, or terrain chart above. Indy Pass gives each Nordic partner 2 trail days.</p>
+          </div>
+        </div>
+        <div class="nordic-stats" id="nordic-stats"></div>
+        <div class="nordic-wk" id="nordic-weekend">
+          <h3 id="nwk-heading">This weekend at the Nordic centers</h3>
+          <ul class="wk-list nwk-list" id="nwk-list"></ul>
+          <button type="button" class="terrain-toggle nwk-toggle" id="nwk-toggle" aria-expanded="false" hidden>Show all</button>
+        </div>
+        <div class="nordic-filters">
+          <label class="pill check"><input type="checkbox" id="nordic-open-only"><span>Open or opening soon</span></label>
+          <label class="pill check pill-fav"><input type="checkbox" id="nordic-fav-only"><span><svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.3l2.7 5.5 6 .9-4.4 4.2 1 6L12 17.1l-5.3 2.8 1-6-4.4-4.2 6-.9z"/></svg> My centers</span></label>
+          <label class="field">Sort
+            <select id="nordic-sort">
+              <option value="open">Open first</option>
+              <option value="drive">Closest first</option>
+            </select>
+          </label>
+          <button type="button" class="expand-all" id="nordic-expand-all">Expand all</button>
+        </div>
+        <p id="nordic-count" class="result-count" aria-live="polite"></p>
+        <p id="nordic-empty" class="empty" hidden></p>
+        <div id="nordic-cards" class="nordic-cards"></div>
+        <p class="fine nordic-fine">Black Mountain of Maine, Jay Peak, and Waterville Valley also groom cross-country trails with their Indy Pass. They stay in the alpine list above.</p>
+      </section>
+
       <section id="weather" aria-labelledby="weather-heading">
         <div class="section-head">
           <div>
@@ -221,17 +253,10 @@
         <div id="wx-days" class="wx-grid"></div>
         <p class="fine">Daily high and low, wind, precipitation chance and amount, and visibility at the base. The National Weather Service is used first. If it fails, Open-Meteo fills in. Forecasts stay on this device for about 45 minutes. Summits run colder and windier than these numbers, and Weather Service visibility often tops out at 10 miles.</p>
       </section>
-
-      <section class="notes" aria-labelledby="notes-heading">
-        <h2 id="notes-heading">Notes</h2>
-        <p>Snow figures are copied into <code>data/snow-report.json</code> and that file is the weekly update. This page does not scrape the resorts. Closed areas show a dash instead of a guessed count. Opening dates are plans and can slip.</p>
-        <p>Drive distance and time are road routes from Madbury, New Hampshire (43.1754 N, 70.9273 W) to each base, from OpenStreetMap via the public OSRM router. They are free-flow estimates, with no traffic, and they replace any older trip measured from Epping. Map data © OpenStreetMap contributors.</p>
-        <p>The list is the Indy Pass alpine areas in Maine, Vermont, and New Hampshire. Nordic-only centers are not included.</p>
-      </section>
     </div>
   </main>
   <footer class="site-foot">
-    <div class="wrap">Indy Pass New England Ski Report · for a phone browser, no account</div>
+    <div class="wrap">Indy Pass New England Ski Report · for a phone browser, no account<br><span class="foot-fine">Drive routes: OSRM. Map data © OpenStreetMap contributors.</span></div>
   </footer>
   <button type="button" id="back-top" class="back-top" aria-label="Back to top" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 12.5l5-5 5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
