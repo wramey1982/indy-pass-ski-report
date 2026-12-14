@@ -552,11 +552,10 @@ function markSelected() {
 function selectResort(id, scroll) {
   if (!anyResort(id)) return;
   state.selected = id;
-  if (isNordic(id)) ensureResortWeather(id);
+  if (isNordic(id)) { setNordicSection(true); ensureResortWeather(id); }
   if (location.hash !== `#resort-${id}`) history.replaceState(null, "", `#resort-${id}`);
   markSelected();
   renderWeather();
-  renderOutlook();
   if (scroll) {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     $("weather").scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
@@ -1062,9 +1061,8 @@ async function loadWeather(force) {
   const missing = state.resorts.filter((resort) => !state.wx[resort.id] || !state.wx[resort.id].days || !state.wx[resort.id].days.length);
   if (!missing.length) {
     renderWeather();
-    renderOutlook();
-    onWxUpdate(null);
-    ensureExt(state.resorts.concat(state.nordic));
+      onWxUpdate(null);
+    ensureExt(nordicWxList(state.resorts));
     return;
   }
   state.wxLoading = true;
@@ -1072,7 +1070,6 @@ async function loadWeather(force) {
   state.wxTotal = state.resorts.length;
   state.wxDone = state.resorts.length - missing.length;
   renderWeather();
-  renderOutlook();
   const ordered = missing.slice().sort((a, b) => (a.id === state.selected ? -1 : b.id === state.selected ? 1 : a.rank - b.rank));
   await pool(ordered, 3, async (resort) => {
     if (state.wx[resort.id] && state.wx[resort.id].days && state.wx[resort.id].days.length) {
@@ -1089,8 +1086,7 @@ async function loadWeather(force) {
     onWxUpdate(resort.id);
     if (resort.id === state.selected || resort.open && resort.rank === 1) {
       renderWeather();
-      renderOutlook();
-    } else {
+        } else {
       $("wx-status").textContent = weatherStatus();
     }
   });
@@ -1099,9 +1095,8 @@ async function loadWeather(force) {
   writeCache();
   setRefreshBusy(false);
   renderWeather();
-  renderOutlook();
   onWxUpdate(null);
-  ensureExt(state.resorts.concat(state.nordic));
+  ensureExt(nordicWxList(state.resorts));
 }
 
 function currentTheme() {
@@ -1380,13 +1375,9 @@ function renderAll() {
   renderOriginLabels();
   renderTerrain();
   renderMetrics();
-  renderBest();
-  renderBestLinks();
+  renderSoon();
   renderPicks();
   renderLists();
-  renderOutlook();
-  renderWeekend();
-  renderBestShort();
   renderNordic();
 }
 
@@ -1638,11 +1629,11 @@ async function init() {
   bindNordic();
   setupFreshness(data);
   renderAll();
-  ensureExt(state.resorts.filter((r) => r.open).concat(state.nordic));
+  ensureExt(state.resorts.filter((r) => r.open));
   loadWeather(false);
   if (hashed && hashInfo.deep) setTimeout(() => goToResort(hashed.id, false), 60);
   const hashedNordic = !hashed && state.nordic.find((r) => r.id === hashInfo.id);
-  if (hashedNordic) setTimeout(() => goToResort(hashedNordic.id, false), 120);
+  if (hashedNordic) { setNordicSection(true); setTimeout(() => goToResort(hashedNordic.id, false), 120); }
   const saved = loadSavedOrigin();
   if (saved) {
     $("origin-input").value = saved.query;
@@ -1659,8 +1650,8 @@ const FAV_KEY = "indy-ne-fav-v1";
 const WEEKEND_PREVIEW = 3;
 const STAR_SVG = '<svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.3l2.7 5.5 6 .9-4.4 4.2 1 6L12 17.1l-5.3 2.8 1-6-4.4-4.2 6-.9z"/></svg>';
 const SHARE_SVG = '<svg class="share-ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 12.5V3.2M6.6 6.4L10 3l3.4 3.4M4.5 10.5v5.2c0 .6.5 1 1 1h9c.6 0 1-.4 1-1v-5.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const JUMP_IDS = { weekend: "weekend", terrain: "terrain", picks: "picks-section", compare: "compare", nordic: "nordic", weather: "weather" };
-const JUMP_ORDER = ["weekend", "terrain", "picks", "compare", "nordic", "weather"];
+const JUMP_IDS = { terrain: "terrain", picks: "picks-section", compare: "compare", nordic: "nordic", weather: "weather" };
+const JUMP_ORDER = ["terrain", "picks", "compare", "nordic", "weather"];
 
 Object.assign(state, {
   fav: new Set(),
@@ -1822,8 +1813,6 @@ function onWxUpdate(id) {
   if (wkTimer) return;
   wkTimer = setTimeout(function () {
     wkTimer = null;
-    renderWeekend();
-    renderNordicWeekend();
     renderWeather();
   }, 120);
 }
@@ -1853,91 +1842,7 @@ function ensureResortWeather(id) {
     });
 }
 
-/* ---------- Weekend scoring ---------- */
 
-function windValue(d) {
-  if (d.windMph != null) return d.windMph;
-  const nums = String(d.wind || "").match(/\d+/g);
-  return nums ? Math.max.apply(null, nums.map(Number)) : 0;
-}
-
-function isWet(d) {
-  if (d.precipChance != null) return d.precipChance >= 30;
-  return (d.precipInches || 0) >= 0.05;
-}
-
-function snowAmt(d) {
-  const n = d.snowInches;
-  if (n == null || n < 0.1) return 0;
-  return d.precipChance == null || d.precipChance >= 25 ? n : 0;
-}
-
-function dayScore(d) {
-  if (!d || d.high == null) return null;
-  let s = 100;
-  const hi = d.high;
-  const chance = d.precipChance == null ? 50 : d.precipChance;
-  const liquid = d.precipInches == null ? 0 : d.precipInches;
-  const wet = isWet(d);
-  const kind = wet ? precipWord(d) : "";
-  const frozen = wet && (kind === "snow" || snowAmt(d) >= 0.3 || (hi <= 32 && kind !== "rain"));
-  if (wet && !frozen) s -= 20 + chance * 0.3 + Math.min(20, liquid * 40);
-  if (frozen) s += Math.min(12, (snowAmt(d) || liquid * 10) * 3);
-  if (hi > 34) s -= Math.min(30, (hi - 34) * 1.6);
-  if (hi < 10) s -= Math.min(15, 10 - hi);
-  s -= Math.min(20, Math.max(0, windValue(d) - 15));
-  s -= Math.min(15, Math.max(0, (d.gustMph || 0) - 30) * 0.75);
-  return Math.max(0, Math.min(100, s));
-}
-
-function verdictFor(score) {
-  if (score == null) return { label: "Pending", cls: "wk-pending" };
-  if (score >= 80) return { label: "Great", cls: "wk-great" };
-  if (score >= 65) return { label: "Good", cls: "wk-good" };
-  if (score >= 45) return { label: "Fair", cls: "wk-fair" };
-  return { label: "Rough", cls: "wk-rough" };
-}
-
-function wetWord(d) {
-  const w = precipWord(d);
-  return w === "a wintry mix" ? "wintry mix" : w;
-}
-
-function weekendReason(row) {
-  const days = [["Sat", row.sat], ["Sun", row.sun]];
-  const temps = [];
-  const wet = [];
-  const windy = [];
-  days.forEach(function (p) {
-    const d = p[1];
-    if (!d) return;
-    if (d.high != null) temps.push(p[0] + " " + d.high + "\u00b0");
-    if (isWet(d)) wet.push(p[0] + " " + wetWord(d) + ((d.precipChance || 0) >= 50 ? " likely" : " possible"));
-    if ((d.gustMph || 0) >= 40) windy.push(p[0] + " gusts to " + Math.round(d.gustMph) + " mph");
-    else if (windValue(d) >= 25) windy.push(p[0] + " wind " + Math.round(windValue(d)) + " mph");
-  });
-  let phrase = wet.length ? wet.join(" and ") : "mostly dry";
-  if (windy.length) phrase += ", with " + windy.join(" and ");
-  return (temps.length ? temps.join(", ") + ": " : "") + phrase + ".";
-}
-
-function wkDayHtml(label, d) {
-  if (!d) {
-    return '<span class="wk-day is-empty"><span class="wk-dow">' + esc(label) + '</span><span class="wk-na">Forecast pending</span></span>';
-  }
-  const hi = d.high == null ? "\u2014" : d.high + "\u00b0";
-  const lo = d.low == null ? "" : " / " + d.low + "\u00b0";
-  const bits = [];
-  if (d.precipChance != null) bits.push(Math.round(d.precipChance) + "% precip");
-  if (snowAmt(d) >= 0.1) bits.push(snowAmt(d).toFixed(1) + '" snow');
-  const wind = windValue(d);
-  let windTxt = "Wind \u2014";
-  if (wind) windTxt = "Wind " + Math.round(wind) + (d.gustMph && d.gustMph >= 25 ? ", gusts " + Math.round(d.gustMph) : "") + " mph";
-  return '<span class="wk-day"><span class="wk-dow">' + esc(label) + "</span>" + icon(d.kind) +
-    '<span class="wk-temp">' + esc(hi) + "<small>" + esc(lo) + "</small></span>" +
-    '<span class="wk-meta">' + esc(bits.join(" \u00b7 ") || (d.summary || "")) + "</span>" +
-    '<span class="wk-meta">' + esc(windTxt) + "</span></span>";
-}
 
 function soonList() {
   if (!state.data) return [];
@@ -1973,62 +1878,6 @@ function renderSoon() {
   }).join("") + "</div>";
 }
 
-function renderWeekend() {
-  const list = $("weekend-list");
-  if (!list || !state.data) return;
-  const wk = weekendDates();
-  const sat = dayLabels(wk.sat);
-  const sun = dayLabels(wk.sun);
-  $("weekend-heading").textContent = wk.next ? "Next weekend" : "This weekend";
-  $("weekend-lead").textContent = "Sat " + sat.md + " and Sun " + sun.md + ", open mountains ranked by forecast.";
-  const open = state.resorts.filter(function (r) { return r.open; });
-  const best = $("weekend-best");
-  const toggle = $("weekend-toggle");
-  renderSoon();
-  if (!open.length) {
-    list.innerHTML = "";
-    best.textContent = "No mountains are open in this report yet.";
-    toggle.hidden = true;
-    return;
-  }
-  const rows = open.map(function (r) {
-    const s = dayFor(r.id, wk.sat);
-    const u = dayFor(r.id, wk.sun);
-    const scores = [dayScore(s), dayScore(u)].filter(function (x) { return x != null; });
-    const score = scores.length ? scores.reduce(function (a, b) { return a + b; }, 0) / scores.length : null;
-    return { r: r, sat: s, sun: u, score: score };
-  });
-  rows.sort(function (a, b) {
-    return (b.score == null ? -1 : b.score) - (a.score == null ? -1 : a.score) || a.r.rank - b.r.rank;
-  });
-  const top = rows[0];
-  if (top.score == null) {
-    best.textContent = state.wxLoading || state.extPending.size ? "Loading weekend forecasts\u2026" : "Weekend forecast unavailable right now. Try Refresh.";
-  } else if (top.score < 45) {
-    best.innerHTML = "Rough weekend overall. The best of it: <strong>" + esc(top.r.name) + "</strong>. " + esc(weekendReason(top));
-  } else {
-    best.innerHTML = "Best bet: <strong>" + esc(top.r.name) + "</strong>. " + esc(weekendReason(top));
-  }
-  list.innerHTML = rows.map(function (row, i) {
-    const v = verdictFor(row.score);
-    const r = row.r;
-    const hidden = i >= WEEKEND_PREVIEW && !state.weekendAll ? " hidden" : "";
-    const star = state.fav.has(r.id) ? ' <span class="wk-star">' + STAR_SVG + '<span class="sr">My mountain</span></span>' : "";
-    return '<li class="wk-row' + (i >= WEEKEND_PREVIEW ? " is-extra" : "") + '"' + hidden + '>' +
-      '<a class="wk-link" href="#resort-' + esc(r.id) + '" data-goto-resort="' + esc(r.id) + '">' +
-      '<span class="wk-rank">' + (i + 1) + "</span>" +
-      '<span class="wk-name">' + esc(r.name) + ' <span class="wk-st">(' + esc(r.state) + ")</span>" + star + "</span>" +
-      '<span class="wk-verdict ' + v.cls + '">' + esc(v.label) + "</span>" +
-      '<span class="wk-days">' + wkDayHtml("Sat " + sat.md, row.sat) + wkDayHtml("Sun " + sun.md, row.sun) + "</span>" +
-      '<span class="wk-drive">' + esc(formatMi(r.driveMiles)) + " mi \u00b7 " + esc(shortDur(r.driveMinutes)) + '<span class="wk-from"> from ' + esc(originShort()) + "</span></span>" +
-      '<span class="wk-go" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M8 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>' +
-      '<span class="sr">View ' + esc(r.name) + " details</span>" +
-      "</a></li>";
-  }).join("");
-  toggle.hidden = rows.length <= WEEKEND_PREVIEW;
-  toggle.setAttribute("aria-expanded", state.weekendAll ? "true" : "false");
-  toggle.textContent = state.weekendAll ? "Show fewer" : "Show all " + rows.length + " mountains";
-}
 
 /* ---------- Mini forecast inside expanded cards ---------- */
 
@@ -2124,7 +1973,6 @@ function toggleFav(id) {
     b.setAttribute("aria-pressed", on ? "true" : "false");
   });
   syncFavUi();
-  renderWeekend();
   if (state.favOnly) renderLists();
   if (state.nordicFavOnly) renderNordic();
   showToast(on ? "Added " + r.name + " to " + (r.type === "nordic" ? "My centers" : "My mountains") : "Removed " + r.name + " from " + (r.type === "nordic" ? "My centers" : "My mountains"));
@@ -2291,6 +2139,7 @@ function updateStickyVars() {
 }
 
 function jumpTo(key) {
+  if (key === "nordic") setNordicSection(true);
   const el = $(JUMP_IDS[key] || key);
   if (!el) return;
   const top = el.getBoundingClientRect().top + window.scrollY - headerOffset() + 4;
@@ -2370,14 +2219,6 @@ function bindEnhancements() {
     state.favOnly = event.target.checked;
     renderLists();
   });
-  $("weekend-toggle").addEventListener("click", function () {
-    state.weekendAll = !state.weekendAll;
-    renderWeekend();
-  });
-  $("best-more").addEventListener("click", function () {
-    state.bestMore = !state.bestMore;
-    syncBestMore();
-  });
   $("back-top").addEventListener("click", function () {
     window.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" });
     const brand = document.querySelector(".brand");
@@ -2419,6 +2260,7 @@ Object.assign(state, {
   nordicSort: "open",
   nordicExpanded: new Set(),
   nordicWeekAll: false,
+  nordicOpen: false,
 });
 
 function isNordic(id) {
@@ -2535,6 +2377,35 @@ function nordicCard(r) {
     "</div></div></div></article>";
 }
 
+function nordicWxList(list) {
+  return state.nordicOpen ? list.concat(state.nordic) : list;
+}
+
+function setNordicSection(open) {
+  const was = state.nordicOpen;
+  state.nordicOpen = !!open;
+  const sec = $("nordic");
+  const btn = $("nordic-toggle");
+  if (!sec || !btn) return;
+  sec.classList.toggle("is-collapsed", !state.nordicOpen);
+  btn.setAttribute("aria-expanded", state.nordicOpen ? "true" : "false");
+  const word = btn.querySelector(".nordic-toggle-word");
+  if (word) word.textContent = state.nordicOpen ? "Hide" : "Show";
+  if (state.nordicOpen && !was && state.data) {
+    renderNordic();
+    ensureExt(state.nordic);
+    state.nordic.forEach(function (r) { if (state.nordicExpanded.has(r.id)) ensureResortWeather(r.id); });
+  }
+}
+
+function updateNordicToggleCount() {
+  const el = $("nordic-toggle-count");
+  if (!el) return;
+  const open = state.nordic.filter(function (r) { return r.open; }).length;
+  const soon = state.nordic.filter(function (r) { return !r.open && r.openingSoon; }).length;
+  el.textContent = state.nordic.length + " centers \u00b7 " + open + " open" + (soon ? " \u00b7 " + soon + " opening soon" : "");
+}
+
 function renderNordicStats() {
   const host = $("nordic-stats");
   if (!host) return;
@@ -2559,35 +2430,8 @@ function renderNordic() {
     : "No Nordic centers match. Clear Open or opening soon, or My centers.";
   host.innerHTML = rows.map(nordicCard).join("");
   renderNordicStats();
-  renderNordicWeekend();
+  updateNordicToggleCount();
   fillExpandedWx();
-}
-
-function renderNordicWeekend() {
-  const list = $("nwk-list");
-  if (!list || !state.data) return;
-  const wk = weekendDates();
-  const sat = dayLabels(wk.sat);
-  const sun = dayLabels(wk.sun);
-  $("nwk-heading").textContent = (wk.next ? "Next weekend" : "This weekend") + " at the Nordic centers";
-  const rows = nordicSorted();
-  list.innerHTML = rows.map(function (r, i) {
-    const cls = r.open ? "wk-great" : r.openingSoon ? "wk-fair" : "wk-pending";
-    const label = r.open ? "Open" : r.openingSoon ? "Opening soon" : r.status === "No report" ? "No report" : "Closed";
-    const hidden = i >= NORDIC_PREVIEW && !state.nordicWeekAll ? " hidden" : "";
-    return '<li class="wk-row nwk-row"' + hidden + '><a class="wk-link nwk-link" href="#resort-' + esc(r.id) + '" data-goto-resort="' + esc(r.id) + '">' +
-      '<span class="wk-rank nwk-rank">' + TRACKS_SVG + "</span>" +
-      '<span class="wk-name">' + esc(r.name) + ' <span class="wk-st">(' + esc(r.state) + ")</span></span>" +
-      '<span class="wk-verdict ' + cls + '">' + esc(label) + "</span>" +
-      '<span class="wk-days">' + wkDayHtml("Sat " + sat.md, dayFor(r.id, wk.sat)) + wkDayHtml("Sun " + sun.md, dayFor(r.id, wk.sun)) + "</span>" +
-      '<span class="wk-drive">' + esc(formatMi(r.driveMiles)) + " mi \u00b7 " + esc(shortDur(r.driveMinutes)) + "</span>" +
-      '<span class="wk-go" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M8 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>' +
-      '<span class="sr">View ' + esc(r.name) + " details</span></a></li>";
-  }).join("");
-  const toggle = $("nwk-toggle");
-  toggle.hidden = rows.length <= NORDIC_PREVIEW;
-  toggle.setAttribute("aria-expanded", state.nordicWeekAll ? "true" : "false");
-  toggle.textContent = state.nordicWeekAll ? "Show fewer" : "Show all " + rows.length + " Nordic centers";
 }
 
 function toggleNordicCard(id) {
@@ -2605,6 +2449,7 @@ function toggleNordicCard(id) {
 function goToNordic(id, updateHash) {
   const r = state.nordic.find(function (x) { return x.id === id; });
   if (!r) return false;
+  setNordicSection(true);
   if (!nordicFiltered().some(function (x) { return x.id === id; })) {
     state.nordicOpenOnly = false;
     state.nordicFavOnly = false;
@@ -2648,10 +2493,10 @@ function bindNordic() {
     const ex = event.target.closest("[data-nexpand]");
     if (ex) toggleNordicCard(ex.dataset.nexpand);
   });
+  $("nordic-toggle").addEventListener("click", function () { setNordicSection(!state.nordicOpen); });
   $("nordic-open-only").addEventListener("change", function (e) { state.nordicOpenOnly = e.target.checked; renderNordic(); });
   $("nordic-fav-only").addEventListener("change", function (e) { state.nordicFavOnly = e.target.checked; renderNordic(); });
   $("nordic-sort").addEventListener("change", function (e) { state.nordicSort = e.target.value; renderNordic(); });
-  $("nwk-toggle").addEventListener("click", function () { state.nordicWeekAll = !state.nordicWeekAll; renderNordicWeekend(); });
   $("nordic-expand-all").addEventListener("click", function () {
     const ids = nordicFiltered().map(function (r) { return r.id; });
     const all = ids.length > 0 && ids.every(function (id) { return state.nordicExpanded.has(id); });

@@ -43,7 +43,6 @@
     </div>
   </header>
   <nav class="jump" id="jump" aria-label="Jump to a section">
-    <a href="#weekend" data-jump="weekend">Weekend</a>
     <a href="#terrain" data-jump="terrain">Terrain</a>
     <a href="#picks-section" data-jump="picks">Picks</a>
     <a href="#compare" data-jump="compare">Compare</a>
@@ -92,17 +91,10 @@
         <p class="origin-status" id="origin-status" role="status" aria-live="polite">Drive times from Madbury, NH</p>
       </section>
 
-      <section class="weekend" id="weekend" aria-labelledby="weekend-heading">
-        <div class="weekend-head">
-          <h2 id="weekend-heading">This weekend</h2>
-          <p class="section-lead" id="weekend-lead">Open mountains ranked by the Saturday and Sunday forecast.</p>
-        </div>
-        <p class="wk-best" id="weekend-best">Loading weekend forecasts…</p>
-        <ol class="wk-list" id="weekend-list"></ol>
-        <button type="button" class="terrain-toggle" id="weekend-toggle" aria-expanded="false" aria-controls="weekend-list" hidden>Show all</button>
-        <div class="wk-soon" id="weekend-soon" hidden></div>
-        <details class="wk-note"><summary>How the weekend is ranked</summary><p>Cold, dry days with light wind rank best. Rain, warmth and wind pull a mountain down. Sunday comes from Open-Meteo until the Weather Service posts it.</p></details>
-      </section>
+
+      <section class="metrics" id="metrics" aria-label="This week at a glance"></section>
+
+      <div class="wk-soon soon-strip" id="weekend-soon" hidden></div>
 
       <section class="terrain" id="terrain" aria-labelledby="terrain-heading">
         <div class="terrain-head">
@@ -113,25 +105,7 @@
         <button type="button" class="terrain-toggle" id="terrain-toggle" aria-expanded="false" aria-controls="terrain-list" hidden>Show all</button>
       </section>
 
-      <section class="metrics" id="metrics" aria-label="This week at a glance"></section>
 
-      <section class="best" id="best" aria-labelledby="best-heading">
-        <p class="kicker" id="best-kicker">Best mountain today</p>
-        <div class="best-layout">
-          <div>
-            <h2 id="best-heading">…</h2>
-            <p id="best-short" class="best-short"></p>
-            <div id="best-full" class="best-full">
-              <p id="best-why"></p>
-              <p id="best-outlook" aria-live="polite"></p>
-            </div>
-            <button type="button" id="best-more" class="best-more" aria-expanded="false" aria-controls="best-full">Read more</button>
-            <div id="best-mini" class="mini-row"></div>
-          </div>
-          <dl id="best-stats" class="best-stats"></dl>
-        </div>
-        <div id="best-links" class="row-links best-links"></div>
-      </section>
 
       <section id="picks-section" aria-labelledby="picks-heading">
         <h2 id="picks-heading">Top picks</h2>
@@ -208,20 +182,22 @@
         </details>
       </section>
 
-      <section class="nordic" id="nordic" aria-labelledby="nordic-heading">
+      <section class="nordic is-collapsed" id="nordic" aria-labelledby="nordic-heading">
+        <button type="button" class="nordic-toggle" id="nordic-toggle" aria-expanded="false" aria-controls="nordic-body">
+          <span class="ntag"><svg class="tracks-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21L10.4 3M15 21l3.4-18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M8.4 15.5h5.4M9.4 10h5.4M10.4 4.8h5.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity=".75"/></svg>Nordic</span>
+          <span class="nordic-toggle-text"><span class="nordic-toggle-title" id="nordic-heading">Cross-country / Nordic</span><span class="nordic-toggle-count" id="nordic-toggle-count">16 centers</span></span>
+          <span class="nordic-toggle-action"><span class="nordic-toggle-word">Show</span><svg class="chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        </button>
+        <div class="nordic-body" id="nordic-body">
         <div class="section-head nordic-head">
           <div>
             <p class="nordic-kicker"><span class="ntag"><svg class="tracks-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21L10.4 3M15 21l3.4-18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M8.4 15.5h5.4M9.4 10h5.4M10.4 4.8h5.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity=".75"/></svg>Nordic</span> Cross-country skiing, not downhill</p>
-            <h2 id="nordic-heading">Cross-country / Nordic</h2>
+            <p class="nordic-h2">Cross-country / Nordic</p>
             <p class="section-lead">Indy Pass Nordic partners in Maine, Vermont, and New Hampshire. They are measured in kilometers of groomed trail, have no lifts, and are not part of the alpine ranking, best pick, or terrain chart above. Indy Pass gives each Nordic partner 2 trail days.</p>
           </div>
         </div>
         <div class="nordic-stats" id="nordic-stats"></div>
-        <div class="nordic-wk" id="nordic-weekend">
-          <h3 id="nwk-heading">This weekend at the Nordic centers</h3>
-          <ul class="wk-list nwk-list" id="nwk-list"></ul>
-          <button type="button" class="terrain-toggle nwk-toggle" id="nwk-toggle" aria-expanded="false" hidden>Show all</button>
-        </div>
+
         <div class="nordic-filters">
           <label class="pill check"><input type="checkbox" id="nordic-open-only"><span>Open or opening soon</span></label>
           <label class="pill check pill-fav"><input type="checkbox" id="nordic-fav-only"><span><svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.3l2.7 5.5 6 .9-4.4 4.2 1 6L12 17.1l-5.3 2.8 1-6-4.4-4.2 6-.9z"/></svg> My centers</span></label>
@@ -237,7 +213,8 @@
         <p id="nordic-empty" class="empty" hidden></p>
         <div id="nordic-cards" class="nordic-cards"></div>
         <p class="fine nordic-fine">Black Mountain of Maine, Jay Peak, and Waterville Valley also groom cross-country trails with their Indy Pass. They stay in the alpine list above.</p>
-      </section>
+      </div>
+</section>
 
       <section id="weather" aria-labelledby="weather-heading">
         <div class="section-head">
